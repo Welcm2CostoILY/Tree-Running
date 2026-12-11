@@ -15,6 +15,9 @@ import java.util.Map;
  */
 public final class RunPlanner
 {
+	/** A sighting this close to the planting time is of that planting, not of an older crop. */
+	private static final long SAME_PLANTING_MS = 5_000L;
+
 	private RunPlanner()
 	{
 	}
@@ -37,7 +40,7 @@ public final class RunPlanner
 				continue;
 			}
 
-			CropType crop = settings.cropFor(location.getPatchType());
+			CropType crop = settings.cropFor(location);
 			for (int i = 0; i < location.getPatchCount(); i++)
 			{
 				String key = RunTask.keyFor(location, i);
@@ -65,7 +68,7 @@ public final class RunPlanner
 					}
 				}
 
-				tasks.add(new RunTask(location, i, crop, due, note));
+				tasks.add(new RunTask(location, i, crop, due, note, settings.isOverridden(location)));
 			}
 		}
 		return tasks;
@@ -80,26 +83,35 @@ public final class RunPlanner
 	 */
 	public static List<RunTask> applySeen(List<RunTask> tasks, Map<String, SeenPatch> seen, Map<String, Long> plantedAt, long now)
 	{
+		return applySeen(tasks, seen, plantedAt, now, null);
+	}
+
+	/**
+	 * @param clock when the crops' growth ticks fall, learned from what you've seen; null to use the
+	 *              longest possible time
+	 */
+	public static List<RunTask> applySeen(List<RunTask> tasks, Map<String, SeenPatch> seen, Map<String, Long> plantedAt, long now,
+		TickClock clock)
+	{
 		List<RunTask> out = new ArrayList<>(tasks.size());
 		for (RunTask task : tasks)
 		{
 			SeenPatch s = seen.get(task.getKey());
 			Long planted = plantedAt.get(task.getKey());
 			boolean levelTooLow = task.getNote() != null && task.getNote().startsWith("Needs");
-			if (s == null || levelTooLow || s.condition == PatchCondition.UNKNOWN || (planted != null && s.seenAt < planted))
+			if (s == null || levelTooLow || s.condition == PatchCondition.UNKNOWN || (planted != null && s.seenAt + SAME_PLANTING_MS < planted))
 			{
 				out.add(task);
 				continue;
 			}
-			PatchCondition now2 = s.predict(now);
+			PatchCondition now2 = s.predict(now, clock);
 			if (now2 == PatchCondition.GROWING && !s.isWeeds())
 			{
-				out.add(new RunTask(task.getLocation(), task.getIndex(), task.getCrop(), false,
-					"Ready in " + formatDuration(s.readyBy() - now)));
+				out.add(task.withDue(false, "Ready in " + formatDuration(s.readyBy(clock) - now)));
 			}
 			else
 			{
-				out.add(new RunTask(task.getLocation(), task.getIndex(), task.getCrop(), true, task.getNote()));
+				out.add(task.withDue(true, task.getNote()));
 			}
 		}
 		return out;

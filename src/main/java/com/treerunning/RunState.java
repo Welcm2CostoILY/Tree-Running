@@ -50,8 +50,18 @@ class RunState
 	Map<String, SeenPatch> seen = new HashMap<>();
 	/** Patches whose gardener was paid on the current tree or herb run. */
 	Set<String> paid = new HashSet<>();
-	/** Produce picked on the current tree run (fruit, bark), by item ID. */
+	/** Produce picked on the current tree run (fruit, bark, logs), by item ID. */
 	Map<Integer, Integer> treeProduce = new HashMap<>();
+	/** Tree patches planted on the current run, with when. A patch is ticked once it's planted and paid. */
+	Map<String, Long> treePlanted = new HashMap<>();
+	/** Tree patches that were ready for a health check when you got there and haven't been checked. */
+	Set<String> treeNeedsCheck = new HashSet<>();
+	/** Saplings planted on the current tree run, by crop name. */
+	Map<String, Integer> treeSaplings = new java.util.LinkedHashMap<>();
+	/** Gardener payments made on the current tree run, by crop name. */
+	Map<String, Integer> treePayments = new java.util.LinkedHashMap<>();
+	/** Where the farming growth ticks fall, per minutes-per-stage: the offsets still possible ("555-639,0-26"). */
+	Map<Integer, String> tickOffsets = new HashMap<>();
 
 	// Herb runs
 	boolean herbActive;
@@ -113,6 +123,26 @@ class RunState
 		if (treeProduce == null)
 		{
 			treeProduce = new HashMap<>();
+		}
+		if (treePlanted == null)
+		{
+			treePlanted = new HashMap<>();
+		}
+		if (treeNeedsCheck == null)
+		{
+			treeNeedsCheck = new HashSet<>();
+		}
+		if (treeSaplings == null)
+		{
+			treeSaplings = new java.util.LinkedHashMap<>();
+		}
+		if (treePayments == null)
+		{
+			treePayments = new java.util.LinkedHashMap<>();
+		}
+		if (tickOffsets == null)
+		{
+			tickOffsets = new HashMap<>();
 		}
 		if (herbDone == null)
 		{

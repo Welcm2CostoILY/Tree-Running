@@ -152,7 +152,7 @@ class TreeRunningPanel extends PluginPanel
 	static String patchLabel(RunTask task)
 	{
 		String patch = task.getLocation().getPatchName();
-		return task.getCrop().getDisplayName() + (patch != null ? " (" + patch + ")" : "");
+		return task.getCrop().getDisplayName() + (patch != null ? " (" + patch + ")" : "") + (task.isContract() ? " · contract" : "");
 	}
 
 	// ------------------------------------------------------------------ XP tab: progress, profit, history
@@ -275,9 +275,13 @@ class TreeRunningPanel extends PluginPanel
 				{
 					second.append(" · ").append(run.picked).append(" picked");
 				}
-				if (herbs && run.seedCost > 0)
+				if (run.seedCost > 0)
 				{
 					second.append(" · seeds −").append(compact(run.seedCost));
+				}
+				if (!herbs && run.paymentCost > 0)
+				{
+					second.append(" · payments −").append(compact(run.paymentCost));
 				}
 			}
 			panel.add(historyRow(date, value.toString(), second.toString(), () -> delete.accept(index)));
@@ -665,8 +669,8 @@ class TreeRunningPanel extends PluginPanel
 		}
 
 		runTab.add(runButtons(() -> plugin.startNewRun(), () -> plugin.finishRun(), d.runActive));
-		runTab.add(text("Patches tick when you check health or plant, in any order. Opening your bank ticks the next "
-			+ "bank stop. Growth timers, run time and profit are saved when you press Finish run.", MUTED));
+		runTab.add(text("A patch ticks once it's health checked (if it needed it), cleared, planted and paid. Opening your "
+			+ "bank ticks the next bank stop. Growth timers, run time and profit are saved when you press Finish run.", MUTED));
 		if (d.lastMatch != null)
 		{
 			runTab.add(text("Last ticked: " + d.lastMatch, GOOD));
@@ -737,7 +741,8 @@ class TreeRunningPanel extends PluginPanel
 				SeenPatch seenPatch = d.seen.get(key);
 				Long planted = d.plantedAt.get(key);
 				String state = seenPatch != null && (planted == null || seenPatch.seenAt >= planted) ? stateLabel(seenPatch, now) : "";
-				String pay = d.done.contains(key) && task.getCrop().getPayment() != null && task.getLocation().getGardener() >= 0
+				String pay = (d.done.contains(key) || d.unpaid.contains(key)) && task.getCrop().getPayment() != null
+					&& task.getLocation().getGardener() >= 0
 					? (d.paid.contains(key) ? " · paid" : " · not paid") : "";
 				box = checkBox(patchLabel(task) + note + state + pay, d.done.contains(key));
 				SeenPatch s = d.seen.get(key);
@@ -754,6 +759,34 @@ class TreeRunningPanel extends PluginPanel
 		{
 			runTab.add(text("No patches on. Turn some on in the settings (Tree patches).", MUTED));
 		}
+		addTreeProfit(d);
+	}
+
+	/** What this run has cost and earned so far, so a missing patch or payment shows up. */
+	private void addTreeProfit(PanelData d)
+	{
+		runTab.add(section("Profit: this run"));
+		if (!d.runActive && d.treeValue == 0 && d.treePlanted == 0)
+		{
+			runTab.add(text("Starts when you check, clear or plant the first patch.", MUTED));
+			return;
+		}
+		runTab.add(gpRow("Produce (fruit, logs, bark)", d.treeValue));
+		if (d.countSeeds)
+		{
+			runTab.add(gpRow("Saplings planted", -d.treeSeedCost));
+		}
+		else
+		{
+			runTab.add(row("Saplings planted", "not counted"));
+		}
+		for (Map.Entry<String, Integer> sapling : d.treeSaplings.entrySet())
+		{
+			runTab.add(row("  " + sapling.getValue() + " × " + sapling.getKey(), ""));
+		}
+		runTab.add(gpRow("Gardener payments", -d.treePaymentCost));
+		runTab.add(gpRow("Profit", d.treeValue - d.treeSeedCost - d.treePaymentCost));
+		runTab.add(row("Planted", d.treePlanted + " of " + d.treeDue + " patches"));
 	}
 
 	/** "Herbs on the way": grown herb patches at a tree-run stop. */

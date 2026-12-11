@@ -27,11 +27,22 @@ public final class HerbSettings
 	public final boolean kourendHard;
 	/** False for ironman accounts that don't buy seeds: seeds then cost nothing in profit. */
 	public final boolean countSeeds;
+	/** True to compost a patch before planting it; false (the default) to compost after planting. */
+	public final boolean compostFirst;
 
 	public HerbSettings(Map<HerbLocation, HerbType> herbs, Set<HerbLocation> enabled, Set<HerbLocation> allotments,
 		AllotmentType allotmentCrop, boolean payForAllotments, Compost compost, int farmingLevel, double itemBonus,
 		double kandarinBonus, boolean kourendHard, boolean countSeeds)
 	{
+		this(herbs, enabled, allotments, allotmentCrop, payForAllotments, compost, farmingLevel, itemBonus, kandarinBonus,
+			kourendHard, countSeeds, false);
+	}
+
+	public HerbSettings(Map<HerbLocation, HerbType> herbs, Set<HerbLocation> enabled, Set<HerbLocation> allotments,
+		AllotmentType allotmentCrop, boolean payForAllotments, Compost compost, int farmingLevel, double itemBonus,
+		double kandarinBonus, boolean kourendHard, boolean countSeeds, boolean compostFirst)
+	{
+		this.compostFirst = compostFirst;
 		this.herbs = Collections.unmodifiableMap(new EnumMap<>(herbs.isEmpty() ? new EnumMap<>(HerbLocation.class) : herbs));
 		this.enabled = Collections.unmodifiableSet(enabled.isEmpty() ? EnumSet.noneOf(HerbLocation.class) : EnumSet.copyOf(enabled));
 		this.allotments = Collections.unmodifiableSet(allotments.isEmpty() ? EnumSet.noneOf(HerbLocation.class) : EnumSet.copyOf(allotments));

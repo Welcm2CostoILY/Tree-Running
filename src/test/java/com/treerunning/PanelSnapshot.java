@@ -123,6 +123,16 @@ public class PanelSnapshot
 		Set<String> unpaid = new HashSet<>();
 		unpaid.add(tasks.get(1).getKey());
 		data.unpaid = unpaid;
+		data.treeValue = 208_400;
+		data.treeSeedCost = 187_000;
+		data.treePaymentCost = 54_000;
+		java.util.Map<String, Integer> saplings = new java.util.LinkedHashMap<>();
+		saplings.put("Yew", 3);
+		saplings.put("Papaya", 2);
+		saplings.put("Ironwood", 4);
+		data.treeSaplings = saplings;
+		data.treePlanted = 9;
+		data.treeDue = 11;
 		Map<String, SeenPatch> seenTrees = new HashMap<>();
 		seenTrees.put(tasks.get(5).getKey(), new SeenPatch(PatchCondition.CHECK_HEALTH, 10, 11, 40, "Yew", now - 3_600_000L));
 		seenTrees.put(tasks.get(6).getKey(), new SeenPatch(PatchCondition.DISEASED, 4, 11, 40, "Yew", now - 600_000L));

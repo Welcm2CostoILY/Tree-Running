@@ -181,6 +181,41 @@ public class PlannerTest
 		assertEquals((int) Math.ceil((50_000_000 - LEVEL_89_XP) / (7 * 7150.9)), p.getRuns());
 	}
 
+	@Test
+	public void aContractReplacesTheCropAtTheGuildPatchOnly()
+	{
+		Map<PatchType, CropType> crops = new EnumMap<>(PatchType.class);
+		crops.put(PatchType.TREE, CropType.YEW);
+		crops.put(PatchType.FRUIT_TREE, CropType.PAPAYA);
+		Map<PatchLocation, CropType> contract = new EnumMap<>(PatchLocation.class);
+		contract.put(PatchLocation.TREE_FARMING_GUILD, CropType.MAGIC);
+		PlanSettings s = new PlanSettings(crops, EnumSet.allOf(PatchLocation.class), XpTable.xpForLevel(99), 1, contract);
+
+		List<RunTask> tasks = RunPlanner.buildTasks(s, 99, new HashMap<>(), NOW);
+		RunTask guild = find(tasks, PatchLocation.TREE_FARMING_GUILD, 0);
+		assertEquals(CropType.MAGIC, guild.getCrop());
+		assertTrue(guild.isContract());
+		RunTask varrock = find(tasks, PatchLocation.TREE_VARROCK, 0);
+		assertEquals(CropType.YEW, varrock.getCrop());
+		assertFalse(varrock.isContract());
+		assertEquals(CropType.PAPAYA, find(tasks, PatchLocation.FRUIT_FARMING_GUILD, 0).getCrop());
+
+		// The needs list asks for the contract's sapling and its payment, once.
+		boolean magic = false;
+		for (RunNeeds.Line line : RunNeeds.compute(tasks))
+		{
+			if (line.getCrop() == CropType.MAGIC)
+			{
+				magic = true;
+				assertEquals(1, line.getSaplings());
+				assertEquals(25, line.getPayment());
+			}
+		}
+		assertTrue(magic);
+		// The contract flag survives the not-due pass.
+		assertTrue(find(RunPlanner.applySeen(tasks, new HashMap<>(), new HashMap<>(), NOW), PatchLocation.TREE_FARMING_GUILD, 0).isContract());
+	}
+
 	private static RunTask find(List<RunTask> tasks, PatchLocation location, int index)
 	{
 		return tasks.stream().filter(t -> t.getLocation() == location && t.getIndex() == index).findFirst().get();

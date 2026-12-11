@@ -27,6 +27,10 @@ public final class RunRecord
 	public long seedCost;
 	/** The part of cost that was compost. */
 	public long compostCost;
+	/** The part of cost that was gardener payments (tree runs). */
+	public long paymentCost;
+	/** Saplings planted on a tree run, by crop name. */
+	public java.util.Map<String, Integer> saplings;
 
 	public RunRecord()
 	{

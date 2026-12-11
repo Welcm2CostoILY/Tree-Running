@@ -96,6 +96,16 @@ final class PanelData
 	/** Seeds planted this herb run: name → count. */
 	Map<String, Integer> herbSeeds = Collections.emptyMap();
 	boolean countSeeds = true;
+
+	// Tree run profit so far
+	long treeSeedCost;
+	long treePaymentCost;
+	long treeValue;
+	/** Saplings planted this run, by crop name. */
+	Map<String, Integer> treeSaplings = Collections.emptyMap();
+	/** Patches planted this run, and patches in the run. */
+	int treePlanted;
+	int treeDue;
 	int herbXp;
 	List<RunRecord> herbRuns = Collections.emptyList();
 	String herbLastMatch;

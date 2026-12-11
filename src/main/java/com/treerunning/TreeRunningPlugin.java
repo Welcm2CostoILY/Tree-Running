@@ -10,7 +10,6 @@ import com.treerunning.core.HerbPlanner;
 import com.treerunning.core.HerbSettings;
 import com.treerunning.core.HerbTask;
 import com.treerunning.core.InventoryFit;
-import com.treerunning.core.PatchMatcher;
 import com.treerunning.core.PlanSettings;
 import com.treerunning.core.Route;
 import com.treerunning.core.RouteItem;
@@ -21,11 +20,13 @@ import com.treerunning.core.RunRecord;
 import com.treerunning.core.RunTask;
 import com.treerunning.core.SeenPatch;
 import com.treerunning.core.SupplyCalculator;
+import com.treerunning.core.TickClock;
 import com.treerunning.core.XpProjection;
 import com.treerunning.core.XpTable;
 import com.treerunning.data.AllotmentType;
 import com.treerunning.data.Compost;
 import com.treerunning.data.CropType;
+import com.treerunning.data.FarmingContract;
 import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
 import com.treerunning.data.PatchCondition;
@@ -82,6 +83,7 @@ import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetModelType;
 import net.runelite.client.Notifier;
@@ -116,7 +118,6 @@ public class TreeRunningPlugin extends Plugin
 	/** XP this many ticks before the first patch counts toward the run (a check-health just before planting). */
 	private static final int RUN_START_LOOKBACK_TICKS = 20;
 	/** A sapling leaving the inventory counts as planted if Farming XP arrives within this many ticks. */
-	private static final int PLANT_MATCH_TICKS = 2;
 	/** A patch's varbit changing within this many ticks of a planting ties the planting to that patch. */
 	private static final int PATCH_MATCH_TICKS = 3;
 	/** Farming XP up to this long after the last patch still counts toward the run (planting, paying). */
@@ -177,6 +178,9 @@ public class TreeRunningPlugin extends Plugin
 	private PatchHighlightOverlay highlightOverlay;
 
 	@Inject
+	private SaplingOutlineOverlay saplingOverlay;
+
+	@Inject
 	private Notifier notifier;
 
 	@Inject
@@ -214,7 +218,6 @@ public class TreeRunningPlugin extends Plugin
 	private final Deque<int[]> recentXpGains = new ArrayDeque<>(); // {tick, delta}
 	/** Farming XP drops still waiting to be matched: {tick, delta}. */
 	private final List<int[]> pendingActions = new ArrayList<>();
-	private final List<int[]> pendingPlants = new ArrayList<>(); // {tick, itemId}
 	private final Deque<ActionMatcher.Change> recentPatchChanges = new ArrayDeque<>();
 	/** The reading before and after each patch's latest change, for telling a plant from a rake. */
 	private final Map<String, PatchReading[]> lastTransition = new HashMap<>();
@@ -235,6 +238,10 @@ public class TreeRunningPlugin extends Plugin
 
 	private volatile Set<Integer> treeTagItems = Collections.emptySet();
 	private volatile Set<Integer> herbTagItems = Collections.emptySet();
+	/** The tree, fruit tree, redwood or celastrus your Farming Guild contract asks for, or null. */
+	private volatile CropType contractTree;
+	/** The herb your Farming Guild contract asks for, or null. */
+	private volatile HerbType contractHerb;
 	/** The bank interface opened and the filter hasn't been applied to it yet. */
 	private boolean bankFilterPending;
 
@@ -261,10 +268,10 @@ public class TreeRunningPlugin extends Plugin
 			{
 				trackedItems.add(crop.getPayment().getId());
 			}
-			if (crop.getProduce() != null)
+			if (crop.getHarvestItem() != null)
 			{
-				produceItems.add(crop.getProduce().getId());
-				trackedItems.add(crop.getProduce().getId());
+				produceItems.add(crop.getHarvestItem().getId());
+				trackedItems.add(crop.getHarvestItem().getId());
 			}
 		}
 		for (HerbType herb : HerbType.values())
@@ -312,6 +319,7 @@ public class TreeRunningPlugin extends Plugin
 		clientToolbar.addNavigation(navButton);
 		overlayManager.add(overlay);
 		overlayManager.add(highlightOverlay);
+		overlayManager.add(saplingOverlay);
 
 		clientThread.invokeLater(() ->
 		{
@@ -327,6 +335,7 @@ public class TreeRunningPlugin extends Plugin
 	{
 		overlayManager.remove(overlay);
 		overlayManager.remove(highlightOverlay);
+		overlayManager.remove(saplingOverlay);
 		clientToolbar.removeNavigation(navButton);
 		clientThread.invokeLater(() ->
 		{
@@ -342,7 +351,6 @@ public class TreeRunningPlugin extends Plugin
 		plantedItemToCrop.clear();
 		trackedItems.clear();
 		produceItems.clear();
-		pendingPlants.clear();
 		pendingActions.clear();
 		recentXpGains.clear();
 		recentPatchChanges.clear();
@@ -365,6 +373,36 @@ public class TreeRunningPlugin extends Plugin
 	TreeRunningConfig getConfig()
 	{
 		return config;
+	}
+
+	/** The crop whose sapling (or seed, for Hespori) this item is, or null. */
+	CropType cropForPlantedItem(int itemId)
+	{
+		return plantedItemToCrop.get(itemId);
+	}
+
+	/** The colour chosen in the settings for a kind of patch, used for its saplings and its patch outlines. */
+	java.awt.Color colourFor(PatchType type)
+	{
+		switch (type)
+		{
+			case FRUIT_TREE:
+				return config.colourFruit();
+			case HARDWOOD:
+				return config.colourHardwood();
+			case CALQUAT:
+				return config.colourCalquat();
+			case CELASTRUS:
+				return config.colourCelastrus();
+			case REDWOOD:
+				return config.colourRedwood();
+			case CRYSTAL:
+				return config.colourCrystal();
+			case HESPORI:
+				return config.colourHespori();
+			default:
+				return config.colourTree();
+		}
 	}
 
 	/** Patch objects in the scene by patch key; read by the highlight overlay on the client thread. */
@@ -510,10 +548,6 @@ public class TreeRunningPlugin extends Plugin
 					continue;
 				}
 				int gone = entry.getValue() - now.getOrDefault(entry.getKey(), 0);
-				for (int i = 0; i < gone; i++)
-				{
-					pendingPlants.add(new int[]{tick, entry.getKey()});
-				}
 				if (gone > 0)
 				{
 					debug.log(tick, gone + "x " + crop.getPlantedItem().getName() + " left the inventory at " + where());
@@ -576,7 +610,7 @@ public class TreeRunningPlugin extends Plugin
 		String message = event.getMessage();
 		if (FALADOR_DIARY_TEXT.equals(message))
 		{
-			markPaid(RunTask.keyFor(PatchLocation.TREE_FALADOR, 0));
+			markPaid(RunTask.keyFor(PatchLocation.TREE_FALADOR, 0), true);
 			return;
 		}
 		Matcher m = COMPOST_USED.matcher(message);
@@ -738,7 +772,8 @@ public class TreeRunningPlugin extends Plugin
 	public void onGameTick(GameTick event)
 	{
 		int tick = client.getTickCount();
-		boolean changed = readPatchesHere();
+		boolean changed = readContract();
+		changed |= readPatchesHere();
 
 		Iterator<int[]> actions = pendingActions.iterator();
 		while (actions.hasNext())
@@ -752,21 +787,6 @@ public class TreeRunningPlugin extends Plugin
 			changed |= matchAction(action[0], action[1]);
 		}
 
-		Iterator<int[]> it = pendingPlants.iterator();
-		while (it.hasNext())
-		{
-			int[] pending = it.next();
-			if (tick > pending[0] && Math.abs(lastXpGainTick - pending[0]) <= PLANT_MATCH_TICKS)
-			{
-				changed |= onPlanted(plantedItemToCrop.get(pending[1]), pending[0]);
-				it.remove();
-			}
-			else if (tick - pending[0] > PLANT_MATCH_TICKS)
-			{
-				it.remove();
-			}
-		}
-
 		changed |= checkPayment();
 		updateHintArrow();
 
@@ -775,6 +795,28 @@ public class TreeRunningPlugin extends Plugin
 			saveState();
 			refresh();
 		}
+	}
+
+	// ------------------------------------------------------------------ Farming Guild contract
+
+	/** Reads the contract you hold. A finished one (ready to hand in) doesn't count. */
+	private boolean readContract()
+	{
+		int type = 0;
+		if (client.getVarbitValue(VarbitID.FARMGUILD_CONTRACT_COMPLETE) == 0)
+		{
+			type = client.getVarbitValue(VarbitID.FARMGUILD_CONTRACT_TYPE);
+		}
+		CropType tree = FarmingContract.treeCrop(type);
+		HerbType herb = FarmingContract.herb(type);
+		if (tree == contractTree && herb == contractHerb)
+		{
+			return false;
+		}
+		contractTree = tree;
+		contractHerb = herb;
+		debug.log(client.getTickCount(), "Farming contract: " + (tree != null ? tree : herb != null ? herb : "none (" + type + ")"));
+		return config.farmingContract();
 	}
 
 	// ------------------------------------------------------------------ reading patches
@@ -808,12 +850,14 @@ public class TreeRunningPlugin extends Plugin
 			if (old == null)
 			{
 				arrivedAt.put(patch.key, tick);
+				changed |= noteArrival(patch, reading);
 				changed |= remember(patch, reading);
 				continue;
 			}
 			if (old != value && tick - arrivedAt.getOrDefault(patch.key, tick) <= ARRIVAL_SETTLE_TICKS)
 			{
 				// The area's varbits can arrive a tick after you do; that isn't a change.
+				changed |= noteArrival(patch, reading);
 				changed |= remember(patch, reading);
 				continue;
 			}
@@ -824,6 +868,7 @@ public class TreeRunningPlugin extends Plugin
 				changed |= remember(patch, reading);
 				debug.log(tick, "Varbit " + patch.varbit + " " + old + " -> " + value + " at " + patch.name() + ": "
 					+ (before == null ? "?" : describe(before)) + " -> " + describe(reading));
+				changed |= onPatchChanged(patch, before, reading, tick);
 			}
 		}
 		// Leaving an area forgets its readings, so coming back starts fresh.
@@ -846,6 +891,7 @@ public class TreeRunningPlugin extends Plugin
 		}
 		SeenPatch old = state.seen.get(patch.key);
 		long now = System.currentTimeMillis();
+		learnTicks(old, reading, now);
 		state.seen.put(patch.key, new SeenPatch(reading.getCondition(), reading.getStage(), reading.getStages(),
 			reading.getMinutesPerStage(), reading.getCrop(), now));
 		return old == null || old.condition != reading.getCondition() || old.stage != reading.getStage();
@@ -880,39 +926,10 @@ public class TreeRunningPlugin extends Plugin
 		PatchReading after = t[1];
 		if (patch.type == TrackedPatch.Type.TREE)
 		{
-			return matchTree(patch, before, after, xpTick);
+			// Trees are followed by what happens to the patch (see onPatchChanged), not by XP drops.
+			return false;
 		}
 		return matchHerb(patch, before, after, xpTick, delta);
-	}
-
-	private boolean matchTree(TrackedPatch patch, PatchReading before, PatchReading after, int xpTick)
-	{
-		// Raking weeds also gives XP and changes the patch; that isn't the patch being done.
-		if (after.isWeeds() || after.getCondition() == PatchCondition.EMPTY)
-		{
-			debug.log(xpTick, "  " + patch.name() + " was raked or cleared, not ticked");
-			return false;
-		}
-		boolean checked = before != null && before.getCondition() == PatchCondition.CHECK_HEALTH
-			&& after.getCondition() != PatchCondition.CHECK_HEALTH;
-		boolean planted = after.getCondition() == PatchCondition.GROWING && after.getStage() == 0;
-		if (!checked && !planted && patch.tree != PatchLocation.HESPORI_FARMING_GUILD && before != null)
-		{
-			debug.log(xpTick, "  " + patch.name() + " changed (" + describe(before) + " -> " + describe(after) + ") but isn't a check or plant");
-			return false;
-		}
-		for (RunTask task : currentTasks(buildSettings()))
-		{
-			if (task.getKey().equals(patch.key))
-			{
-				startIfNeeded(xpTick);
-				markDone(task);
-				lastMatch = task.getLabel() + (checked ? " (checked)" : planted ? " (planted)" : "");
-				debug.log(xpTick, "  ticked " + task.getKey() + (checked ? " (check-health)" : " (planted)"));
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private boolean matchHerb(TrackedPatch patch, PatchReading before, PatchReading after, int xpTick, int delta)
@@ -921,16 +938,8 @@ public class TreeRunningPlugin extends Plugin
 		PatchCondition was = before == null ? PatchCondition.UNKNOWN : before.getCondition();
 		if (after.getCondition() == PatchCondition.GROWING && after.getStage() == 0 && !after.isWeeds())
 		{
-			startHerbRunIfNeeded();
-			state.herbDone.add(HerbTask.stepKey(key, HerbTask.PLANT));
-			state.herbDone.add(HerbTask.stepKey(key, HerbTask.HARVEST));
-			state.herbDone.add(HerbTask.stepKey(key, HerbTask.CLEAR));
-			state.herbDone.add(HerbTask.stepKey(key, HerbTask.CURE));
-			addSeedsPlanted(patch, after.getCrop());
+			// The planting itself is recorded by onPatchChanged; this is only its XP.
 			state.herbXp += delta;
-			state.herbLastTickAt = System.currentTimeMillis();
-			herbLastMatch = "Planted " + after.getCrop() + " at " + patch.name();
-			debug.log(xpTick, "  " + herbLastMatch);
 			return true;
 		}
 		if (was == PatchCondition.GROWN && after.getCondition() == PatchCondition.GROWN)
@@ -1127,33 +1136,147 @@ public class TreeRunningPlugin extends Plugin
 		refresh();
 	}
 
-	private boolean onPlanted(CropType crop, int plantTick)
+	/** A tree that's ready for its health check when you get to it has to be checked before it counts as done. */
+	private boolean noteArrival(TrackedPatch patch, PatchReading reading)
 	{
-		if (crop == null)
+		if (patch.type != TrackedPatch.Type.TREE)
 		{
 			return false;
 		}
-		List<RunTask> tasks = currentTasks(buildSettings());
-		Set<PatchLocation> changed = new LinkedHashSet<>();
-		for (ActionMatcher.Change change : recentPatchChanges)
+		return reading.getCondition() == PatchCondition.CHECK_HEALTH
+			? state.treeNeedsCheck.add(patch.key)
+			: state.treeNeedsCheck.remove(patch.key);
+	}
+
+	/**
+	 * Reacts to a tracked patch changing in front of you. Herb and allotment plantings are caught here
+	 * because planting a herb seed gives no XP drop to match against.
+	 */
+	private boolean onPatchChanged(TrackedPatch patch, PatchReading before, PatchReading after, int tick)
+	{
+		if (before == null)
 		{
-			TrackedPatch patch = TrackedPatch.BY_KEY.get(change.patch());
-			if (patch != null && patch.tree != null && Math.abs(change.tick() - plantTick) <= PATCH_MATCH_TICKS)
+			return false;
+		}
+		boolean planted = before.getCondition() == PatchCondition.EMPTY
+			&& after.getCondition() == PatchCondition.GROWING && after.getStage() == 0 && !after.isWeeds();
+		if (patch.type != TrackedPatch.Type.TREE)
+		{
+			if (!planted)
 			{
-				changed.add(patch.tree);
+				return false;
 			}
+			startHerbRunIfNeeded();
+			state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.PLANT));
+			state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.HARVEST));
+			state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.CLEAR));
+			state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.CURE));
+			addSeedsPlanted(patch, after.getCrop());
+			state.herbLastTickAt = System.currentTimeMillis();
+			herbLastMatch = "Planted " + after.getCrop() + " at " + patch.name();
+			debug.log(tick, "  " + herbLastMatch);
+			return true;
 		}
-		PatchMatcher.Match match = PatchMatcher.match(tasks, state.done, crop.getPatchType(), currentRegion(), changed);
-		if (match == null)
+
+		PatchCondition was = before.getCondition();
+		PatchCondition now = after.getCondition();
+		if (was == PatchCondition.CHECK_HEALTH && now != PatchCondition.CHECK_HEALTH)
+		{
+			startIfNeeded(tick);
+			state.treeNeedsCheck.remove(patch.key);
+			touchRun();
+			debug.log(tick, "  " + patch.name() + " health checked");
+			return true;
+		}
+		if (was != PatchCondition.EMPTY && now == PatchCondition.EMPTY)
+		{
+			startIfNeeded(tick);
+			touchRun();
+			debug.log(tick, "  " + patch.name() + " cleared");
+			return true;
+		}
+		if (planted)
+		{
+			startIfNeeded(tick);
+			state.treePlanted.put(patch.key, System.currentTimeMillis());
+			state.treeSaplings.merge(after.getCrop(), 1, Integer::sum);
+			touchRun();
+			lastMatch = patch.name() + " (planted, waiting for payment)";
+			debug.log(tick, "  " + patch.name() + " planted with " + after.getCrop());
+			completeTreeIfReady(patch.key, tick);
+			return true;
+		}
+		return false;
+	}
+
+	/** Keeps the run's clock going while you work on its patches. */
+	private void touchRun()
+	{
+		state.lastTickAt = System.currentTimeMillis();
+		state.runLastXp = client.getSkillExperience(Skill.FARMING);
+	}
+
+	/**
+	 * A tree patch is ticked once its health check (if it needed one), clearing and planting are done
+	 * and the gardener is paid (if the crop needs it). Clearing is part of planting: a patch can't be
+	 * planted until it's empty.
+	 */
+	private boolean completeTreeIfReady(String key, int tick)
+	{
+		if (state.done.contains(key) || !state.treePlanted.containsKey(key) || state.treeNeedsCheck.contains(key))
 		{
 			return false;
 		}
-		startIfNeeded(plantTick);
-		markDone(match.getTask());
-		lastMatch = match.getTask().getLabel()
-			+ (match.getConfidence() == PatchMatcher.Confidence.ROUTE ? " (guessed from route order)" : "");
-		debug.log(plantTick, "  planted " + crop + " -> ticked " + match.getTask().getKey() + " (" + match.getConfidence() + ")");
-		return true;
+		SeenPatch seen = state.seen.get(key);
+		CropType crop = seen == null ? null : CropType.byReadingName(seen.crop);
+		for (RunTask task : currentTasks(buildSettings()))
+		{
+			if (!task.getKey().equals(key))
+			{
+				continue;
+			}
+			CropType planted = crop != null ? crop : task.getCrop();
+			if (planted.getPayment() != null && !state.paid.contains(key))
+			{
+				return false;
+			}
+			markDone(task);
+			state.tickedAt.put(key, state.treePlanted.get(key));
+			lastMatch = task.getLabel();
+			debug.log(tick, "  ticked " + key + " (checked, cleared, planted, paid)");
+			return true;
+		}
+		return false;
+	}
+
+	/** Narrows down when the farming growth ticks fall from how a patch changed since you last saw it. */
+	private void learnTicks(SeenPatch old, PatchReading now, long nowMillis)
+	{
+		if (old == null || old.condition != PatchCondition.GROWING || old.minutesPerStage < 2 || old.seenAt <= 0
+			|| now.getMinutesPerStage() != old.minutesPerStage || !java.util.Objects.equals(old.crop, now.getCrop()))
+		{
+			return;
+		}
+		int last = old.stages - 1;
+		boolean narrowed = false;
+		if (now.getCondition() == PatchCondition.GROWING && now.getStage() >= old.stage)
+		{
+			narrowed = clock().observe(old.minutesPerStage, old.seenAt, old.stage, nowMillis, now.getStage(), last);
+		}
+		else if (now.getCondition() == PatchCondition.GROWN || now.getCondition() == PatchCondition.CHECK_HEALTH)
+		{
+			narrowed = clock().observe(old.minutesPerStage, old.seenAt, old.stage, nowMillis, -1, last);
+		}
+		if (narrowed)
+		{
+			debug.log(client.getTickCount(), "Growth ticks narrowed (" + old.minutesPerStage + " min): "
+				+ state.tickOffsets.get(old.minutesPerStage));
+		}
+	}
+
+	private TickClock clock()
+	{
+		return new TickClock(state.tickOffsets);
 	}
 
 	// ------------------------------------------------------------------ gardener payments
@@ -1181,16 +1304,29 @@ public class TreeRunningPlugin extends Plugin
 				break;
 			}
 		}
-		return match != null && markPaid(match.key);
+		return match != null && markPaid(match.key, false);
 	}
 
-	private boolean markPaid(String key)
+	/** @param free the Falador diary payment: the tree is protected but nothing is spent */
+	private boolean markPaid(String key, boolean free)
 	{
+		TrackedPatch patch = TrackedPatch.BY_KEY.get(key);
+		if (patch != null && patch.type == TrackedPatch.Type.TREE)
+		{
+			startIfNeeded(client.getTickCount());
+		}
 		if (!state.paid.add(key))
 		{
 			return false;
 		}
-		TrackedPatch patch = TrackedPatch.BY_KEY.get(key);
+		if (patch != null && patch.type == TrackedPatch.Type.TREE && !free)
+		{
+			SeenPatch seen = state.seen.get(key);
+			if (seen != null && seen.crop != null)
+			{
+				state.treePayments.merge(seen.crop, 1, Integer::sum);
+			}
+		}
 		if (patch != null && patch.type == TrackedPatch.Type.ALLOTMENT)
 		{
 			startHerbRunIfNeeded();
@@ -1198,6 +1334,11 @@ public class TreeRunningPlugin extends Plugin
 			state.herbCost += allotmentPaymentCost();
 		}
 		debug.log(client.getTickCount(), "Paid the gardener for " + (patch != null ? patch.name() : key));
+		if (patch != null && patch.type == TrackedPatch.Type.TREE)
+		{
+			touchRun();
+			completeTreeIfReady(key, client.getTickCount());
+		}
 		saveState();
 		refresh();
 		return true;
@@ -1268,6 +1409,9 @@ public class TreeRunningPlugin extends Plugin
 		state.done.clear();
 		state.tickedAt.clear();
 		state.treeProduce.clear();
+		state.treePlanted.clear();
+		state.treeSaplings.clear();
+		state.treePayments.clear();
 		state.paid.removeIf(k -> TrackedPatch.BY_KEY.containsKey(k) && TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.TREE);
 		debug.log(client.getTickCount(), "Run started at " + startXp + " XP");
 	}
@@ -1292,43 +1436,24 @@ public class TreeRunningPlugin extends Plugin
 		{
 			return;
 		}
-		List<RunTask> tasks = currentTasks(buildSettings());
 		int patches = 0;
-		long cost = 0;
+		long now = System.currentTimeMillis();
 		for (String key : state.done)
 		{
-			if (key.startsWith("bank:"))
+			if (!key.startsWith("bank:"))
 			{
-				continue;
-			}
-			patches++;
-			for (RunTask task : tasks)
-			{
-				if (task.getKey().equals(key))
-				{
-					state.plantedAt.put(key, state.tickedAt.getOrDefault(key, System.currentTimeMillis()));
-					CropType crop = task.getCrop();
-					// Saplings aren't traded, so a planting costs its seed. A patch seen only checked
-					// this run (a fruit tree left standing) wasn't replanted, so it costs nothing.
-					SeenPatch seen = state.seen.get(key);
-					boolean replanted = seen == null || seen.seenAt < state.startedAt
-						|| seen.condition == PatchCondition.GROWING;
-					if (replanted && !config.ironmanSeeds())
-					{
-						cost += price(crop.getSeed().getId());
-					}
-					if (crop.getPayment() != null && state.paid.contains(key))
-					{
-						cost += (long) crop.getPaymentQuantity() * price(crop.getPayment().getId());
-					}
-				}
+				patches++;
+				state.plantedAt.put(key, state.treePlanted.getOrDefault(key, state.tickedAt.getOrDefault(key, now)));
 			}
 		}
-		long value = 0;
-		for (Map.Entry<Integer, Integer> e : state.treeProduce.entrySet())
-		{
-			value += (long) e.getValue() * price(e.getKey());
-		}
+		// A sapling that went in the ground starts its timer even if the run ended before it was paid.
+		state.plantedAt.putAll(state.treePlanted);
+
+		long[] totals = treeTotals();
+		long seedCost = totals[0];
+		long paymentCost = totals[1];
+		long cost = seedCost + paymentCost;
+		long value = totals[2];
 
 		int endXp = state.runLastXp > 0 ? state.runLastXp : client.getSkillExperience(Skill.FARMING);
 		int gained = endXp - state.startXp;
@@ -1338,6 +1463,9 @@ public class TreeRunningPlugin extends Plugin
 			r.startedAt = state.startedAt;
 			r.cost = cost;
 			r.value = value;
+			r.seedCost = seedCost;
+			r.paymentCost = paymentCost;
+			r.saplings = new java.util.LinkedHashMap<>(state.treeSaplings);
 			r.profitTracked = true;
 			state.runs.add(r);
 		}
@@ -1346,7 +1474,48 @@ public class TreeRunningPlugin extends Plugin
 		state.done.clear();
 		state.tickedAt.clear();
 		state.treeProduce.clear();
+		state.treePlanted.clear();
+		state.treeSaplings.clear();
+		state.treePayments.clear();
 		lastMatch = null;
+	}
+
+	/**
+	 * What the current tree run has cost and earned so far, at today's prices: seeds for the saplings
+	 * planted (saplings aren't traded, so a planting costs its seed), the gardener payments, and the
+	 * produce picked up.
+	 *
+	 * @return {seed cost, payment cost, produce value}
+	 */
+	private long[] treeTotals()
+	{
+		long seedCost = 0;
+		if (!config.ironmanSeeds())
+		{
+			for (Map.Entry<String, Integer> e : state.treeSaplings.entrySet())
+			{
+				CropType crop = CropType.byReadingName(e.getKey());
+				if (crop != null)
+				{
+					seedCost += (long) e.getValue() * price(crop.getSeed().getId());
+				}
+			}
+		}
+		long paymentCost = 0;
+		for (Map.Entry<String, Integer> e : state.treePayments.entrySet())
+		{
+			CropType crop = CropType.byReadingName(e.getKey());
+			if (crop != null && crop.getPayment() != null)
+			{
+				paymentCost += (long) e.getValue() * crop.getPaymentQuantity() * price(crop.getPayment().getId());
+			}
+		}
+		long value = 0;
+		for (Map.Entry<Integer, Integer> e : state.treeProduce.entrySet())
+		{
+			value += (long) e.getValue() * price(e.getKey());
+		}
+		return new long[]{seedCost, paymentCost, value};
 	}
 
 	// ------------------------------------------------------------------ herb run state
@@ -1968,7 +2137,20 @@ public class TreeRunningPlugin extends Plugin
 				enabled.add(location);
 			}
 		}
-		return new PlanSettings(crops, enabled, goalXp(), config.runsPerDay());
+		// A Farming Guild contract replaces your choice at the Guild patch of its type.
+		Map<PatchLocation, CropType> overrides = new EnumMap<>(PatchLocation.class);
+		CropType contract = contractTree;
+		if (config.farmingContract() && contract != null)
+		{
+			for (PatchLocation location : PatchLocation.values())
+			{
+				if (location.getStep() == RouteStep.FARMING_GUILD && location.getPatchType() == contract.getPatchType())
+				{
+					overrides.put(location, contract);
+				}
+			}
+		}
+		return new PlanSettings(crops, enabled, goalXp(), config.runsPerDay(), overrides);
 	}
 
 	private HerbSettings buildHerbSettings(int level)
@@ -1978,7 +2160,9 @@ public class TreeRunningPlugin extends Plugin
 		Set<HerbLocation> allotments = EnumSet.noneOf(HerbLocation.class);
 		for (HerbLocation location : HerbLocation.values())
 		{
-			herbs.put(location, herbChoice(location));
+			HerbType contract = contractHerb;
+			herbs.put(location, config.farmingContract() && contract != null && location == HerbLocation.FARMING_GUILD
+				? contract : herbChoice(location));
 			if (isHerbEnabled(location))
 			{
 				enabled.add(location);
@@ -1990,7 +2174,8 @@ public class TreeRunningPlugin extends Plugin
 		}
 		double items = (config.magicSecateurs() ? 0.10 : 0) + (config.farmingCape() ? 0.05 : 0);
 		return new HerbSettings(herbs, enabled, allotments, config.allotmentCrop(), config.payForAllotments(), config.compost(),
-			level, items, config.kandarinDiary().bonus(), config.kourendHard(), !config.ironmanSeeds());
+			level, items, config.kandarinDiary().bonus(), config.kourendHard(), !config.ironmanSeeds(),
+			config.compostOrder() == TreeRunningConfig.CompostOrder.BEFORE_PLANTING);
 	}
 
 	private int goalXp()
@@ -2005,7 +2190,7 @@ public class TreeRunningPlugin extends Plugin
 	{
 		long now = System.currentTimeMillis();
 		List<RunTask> tasks = RunPlanner.buildTasks(settings, client.getRealSkillLevel(Skill.FARMING), state.plantedAt, now);
-		return routeOrder.sort(RunPlanner.applySeen(tasks, state.seen, state.plantedAt, now));
+		return routeOrder.sort(RunPlanner.applySeen(tasks, state.seen, state.plantedAt, now, clock()));
 	}
 
 	private long price(int itemId)
@@ -2057,15 +2242,9 @@ public class TreeRunningPlugin extends Plugin
 			id -> itemManager.getItemPriceWithSource(id, true));
 
 		List<RunTask> tasks = currentTasks(settings);
-		Set<Integer> produce = new HashSet<>();
-		for (RunTask task : tasks)
-		{
-			if (task.getCrop().getProduce() != null)
-			{
-				produce.add(task.getCrop().getProduce().getId());
-			}
-		}
-		runProduce = produce;
+		// What you harvest was planted on an earlier run, so count every crop's produce, not just
+		// the crops chosen now.
+		runProduce = produceItems;
 		HerbSettings herbSettings = buildHerbSettings(level);
 		List<HerbTask> herbTasks = HerbPlanner.buildTasks(herbSettings, state.seen, now);
 
@@ -2102,7 +2281,7 @@ public class TreeRunningPlugin extends Plugin
 		Set<String> unpaid = new HashSet<>();
 		for (RunTask task : tasks)
 		{
-			if (state.done.contains(task.getKey()) && task.getCrop().getPayment() != null
+			if ((state.done.contains(task.getKey()) || state.treePlanted.containsKey(task.getKey())) && task.getCrop().getPayment() != null
 				&& task.getLocation().getGardener() >= 0 && !state.paid.contains(task.getKey()))
 			{
 				unpaid.add(task.getKey());
@@ -2165,6 +2344,21 @@ public class TreeRunningPlugin extends Plugin
 		d.herbCompostCost = state.herbCompostCost;
 		d.herbSeeds = new java.util.LinkedHashMap<>(state.herbSeeds);
 		d.countSeeds = !config.ironmanSeeds();
+		long[] treeTotals = treeTotals();
+		d.treeSeedCost = treeTotals[0];
+		d.treePaymentCost = treeTotals[1];
+		d.treeValue = treeTotals[2];
+		d.treeSaplings = new java.util.LinkedHashMap<>(state.treeSaplings);
+		d.treePlanted = state.treePlanted.size();
+		int treeDue = 0;
+		for (RunTask task : tasks)
+		{
+			if (task.isDue() || state.done.contains(task.getKey()))
+			{
+				treeDue++;
+			}
+		}
+		d.treeDue = treeDue;
 		d.herbXp = state.herbXp;
 		d.herbRuns = new ArrayList<>(state.herbRuns);
 		d.herbLastMatch = herbLastMatch;

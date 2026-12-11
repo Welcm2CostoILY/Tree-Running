@@ -5,6 +5,7 @@ import com.treerunning.data.Compost;
 import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
 import com.treerunning.data.PatchLocation;
+import java.awt.Color;
 import java.util.EnumMap;
 import java.util.Map;
 import net.runelite.client.config.Config;
@@ -31,6 +32,25 @@ public interface TreeRunningConfig extends Config
 		private final String label;
 
 		GoalType(String label)
+		{
+			this.label = label;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	enum CompostOrder
+	{
+		AFTER_PLANTING("After planting"),
+		BEFORE_PLANTING("Before planting");
+
+		private final String label;
+
+		CompostOrder(String label)
 		{
 			this.label = label;
 		}
@@ -158,7 +178,10 @@ public interface TreeRunningConfig extends Config
 	@ConfigSection(name = "Overlay and highlights", description = "Overlay and highlights", position = 5)
 	String overlaySection = "overlaySection";
 
-	@ConfigSection(name = "Debug", description = "Debug", position = 6, closedByDefault = true)
+	@ConfigSection(name = "Sapling and patch colours", description = "Colours for the sapling outlines in your inventory and the matching patch outlines", position = 6, closedByDefault = true)
+	String colourSection = "colourSection";
+
+	@ConfigSection(name = "Debug", description = "Debug", position = 7, closedByDefault = true)
 	String debugSection = "debugSection";
 
 	@ConfigItem(keyName = "goalType", name = "Goal type", description = "Aim for a level or an XP total", section = goalSection, position = 1)
@@ -218,6 +241,12 @@ public interface TreeRunningConfig extends Config
 	default CropChoices.Hardwood hardwoodCrop()
 	{
 		return CropChoices.Hardwood.IRONWOOD;
+	}
+
+	@ConfigItem(keyName = "farmingContract", name = "Farming contract overrides Guild patches", description = "When you hold a Farming Guild contract, the Guild patch of that type plants the contract crop instead of your choice, and the run needs its sapling and payment", section = treeCropSection, position = 10)
+	default boolean farmingContract()
+	{
+		return false;
 	}
 
 	@ConfigItem(keyName = "treeFarmingGuild", name = "Tree: Farming Guild", description = "Include this patch in your tree runs", section = treePatchSection, position = 10)
@@ -380,6 +409,12 @@ public interface TreeRunningConfig extends Config
 	default Compost compost()
 	{
 		return Compost.BOTTOMLESS;
+	}
+
+	@ConfigItem(keyName = "compostOrder", name = "Compost order", description = "Compost a herb or allotment patch after planting it, or before", section = herbSection, position = 36)
+	default CompostOrder compostOrder()
+	{
+		return CompostOrder.AFTER_PLANTING;
 	}
 
 	@ConfigItem(keyName = "ironmanSeeds", name = "Don't count seed costs (ironman)", description = "For accounts that can't buy seeds: profit counts the harvest only, minus compost and payments. Applies to herb, allotment and tree runs", section = herbSection, position = 45)
@@ -616,7 +651,7 @@ public interface TreeRunningConfig extends Config
 		return false;
 	}
 
-	@ConfigItem(keyName = "highlightPatches", name = "Highlight patches", description = "Outline due patches in game. The next one is bright green", section = overlaySection, position = 75)
+	@ConfigItem(keyName = "highlightPatches", name = "Highlight patches", description = "Outline due patches in game, each kind in its own colour (see Sapling and patch colours). The next one is brighter", section = overlaySection, position = 75)
 	default boolean highlightPatches()
 	{
 		return true;
@@ -632,6 +667,60 @@ public interface TreeRunningConfig extends Config
 	default boolean hintArrow()
 	{
 		return false;
+	}
+
+	@ConfigItem(keyName = "outlineSaplings", name = "Outline saplings by patch type", description = "Outline each sapling in your inventory in the colour of the patch it goes in. The patch outlines use the same colours", section = overlaySection, position = 78)
+	default boolean outlineSaplings()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "colourTree", name = "Tree patch", description = "Oak, willow, maple, yew and magic", section = colourSection, position = 1)
+	default Color colourTree()
+	{
+		return new Color(0x6C, 0xC2, 0x4A);
+	}
+
+	@ConfigItem(keyName = "colourFruit", name = "Fruit tree patch", description = "Apple to dragonfruit", section = colourSection, position = 2)
+	default Color colourFruit()
+	{
+		return new Color(0xF0, 0xA0, 0x30);
+	}
+
+	@ConfigItem(keyName = "colourHardwood", name = "Hardwood patch", description = "Teak, mahogany, camphor, ironwood and rosewood", section = colourSection, position = 3)
+	default Color colourHardwood()
+	{
+		return new Color(0xC9, 0x8A, 0x4B);
+	}
+
+	@ConfigItem(keyName = "colourCalquat", name = "Calquat patch", description = "Calquat", section = colourSection, position = 4)
+	default Color colourCalquat()
+	{
+		return new Color(0xB0, 0x7C, 0xF0);
+	}
+
+	@ConfigItem(keyName = "colourCelastrus", name = "Celastrus patch", description = "Celastrus", section = colourSection, position = 5)
+	default Color colourCelastrus()
+	{
+		return new Color(0x4C, 0xC9, 0xD9);
+	}
+
+	@ConfigItem(keyName = "colourRedwood", name = "Redwood patch", description = "Redwood", section = colourSection, position = 6)
+	default Color colourRedwood()
+	{
+		return new Color(0xE0, 0x60, 0x5A);
+	}
+
+	@ConfigItem(keyName = "colourCrystal", name = "Crystal tree patch", description = "Crystal tree", section = colourSection, position = 7)
+	default Color colourCrystal()
+	{
+		return new Color(0xE8, 0xE8, 0xE8);
+	}
+
+	@ConfigItem(keyName = "colourHespori", name = "Hespori patch", description = "The Hespori seed and patch", section = colourSection, position = 8)
+	default Color colourHespori()
+	{
+		return new Color(0xFF, 0x5F, 0xB8);
 	}
 
 	@ConfigItem(keyName = "debugLog", name = "Debug log", description = "Write what the tracker sees to RuneLite's client.log ([Tree Running] lines)", section = debugSection, position = 78)

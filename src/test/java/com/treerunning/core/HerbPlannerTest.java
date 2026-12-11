@@ -51,6 +51,21 @@ public class HerbPlannerTest
 	}
 
 	@Test
+	public void compostCanComeBeforePlanting()
+	{
+		Map<HerbLocation, HerbType> herbs = new EnumMap<>(HerbLocation.class);
+		HerbSettings first = new HerbSettings(herbs, EnumSet.of(HerbLocation.FALADOR), EnumSet.noneOf(HerbLocation.class),
+			AllotmentType.SNAPE_GRASS, false, Compost.ULTRACOMPOST, 90, 0.10, 0.10, false, true, true);
+		HerbTask before = HerbPlanner.buildTasks(first, new HashMap<>(), NOW).get(0);
+		assertEquals(HerbTask.COMPOST, before.getSteps().get(1).getId());
+		assertEquals(HerbTask.PLANT, before.getSteps().get(2).getId());
+
+		HerbTask after = HerbPlanner.buildTasks(settings(EnumSet.noneOf(HerbLocation.class), false), new HashMap<>(), NOW).get(0);
+		assertEquals(HerbTask.PLANT, after.getSteps().get(1).getId());
+		assertEquals(HerbTask.COMPOST, after.getSteps().get(2).getId());
+	}
+
+	@Test
 	public void allotmentsAreAddedWhereTurnedOn()
 	{
 		List<HerbTask> tasks = HerbPlanner.buildTasks(settings(EnumSet.of(HerbLocation.CATHERBY), true), new HashMap<>(), NOW);
@@ -67,7 +82,9 @@ public class HerbPlannerTest
 		}
 		assertEquals(AllotmentType.SNAPE_GRASS, allot.getAllotmentCrop());
 		assertEquals(2, allot.getPatchCount());
-		assertEquals("Plant 6 Snape grass seeds", allot.getSteps().get(allot.getSteps().size() - 2).getLabel());
+		// Compost comes after planting by default.
+		assertEquals("Plant 6 Snape grass seeds", allot.getSteps().get(allot.getSteps().size() - 3).getLabel());
+		assertEquals(HerbTask.COMPOST, allot.getSteps().get(allot.getSteps().size() - 2).getId());
 		// Planting one allotment isn't the step done; both are.
 		Set<String> one = new HashSet<>();
 		one.add(HerbTask.stepKey(HerbTask.keyFor(HerbLocation.CATHERBY, 0), HerbTask.PLANT));

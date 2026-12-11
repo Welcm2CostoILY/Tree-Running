@@ -14,14 +14,33 @@ public final class RunTask
 	private final CropType crop;
 	private final boolean due;
 	private final String note;
+	private final boolean contract;
 
 	public RunTask(PatchLocation location, int index, CropType crop, boolean due, String note)
+	{
+		this(location, index, crop, due, note, false);
+	}
+
+	public RunTask(PatchLocation location, int index, CropType crop, boolean due, String note, boolean contract)
 	{
 		this.location = location;
 		this.index = index;
 		this.crop = crop;
 		this.due = due;
 		this.note = note;
+		this.contract = contract;
+	}
+
+	/** This task with a different due flag and note. */
+	public RunTask withDue(boolean due, String note)
+	{
+		return new RunTask(location, index, crop, due, note, contract);
+	}
+
+	/** True when the crop is the one a Farming Guild contract asks for, not your usual choice. */
+	public boolean isContract()
+	{
+		return contract;
 	}
 
 	/** Stable key for saving progress, e.g. "HARDWOOD_FOSSIL_ISLAND_EAST#0". */

@@ -234,6 +234,58 @@ public enum CropType
 	}
 
 	/**
+	 * What a harvest of this crop puts in your inventory and is worth: the fruit or bark, or
+	 * the logs of a tree you chop. Null for crops with nothing to sell (crystal, Hespori).
+	 */
+	public Item getHarvestItem()
+	{
+		if (produce != null)
+		{
+			return produce;
+		}
+		switch (this)
+		{
+			case OAK:
+				return item("Oak logs", ItemID.OAK_LOGS);
+			case WILLOW:
+				return item("Willow logs", ItemID.WILLOW_LOGS);
+			case MAPLE:
+				return item("Maple logs", ItemID.MAPLE_LOGS);
+			case YEW:
+				return item("Yew logs", ItemID.YEW_LOGS);
+			case MAGIC:
+				return item("Magic logs", ItemID.MAGIC_LOGS);
+			case TEAK:
+				return item("Teak logs", ItemID.TEAK_LOGS);
+			case MAHOGANY:
+				return item("Mahogany logs", ItemID.MAHOGANY_LOGS);
+			case CAMPHOR:
+				return item("Camphor logs", ItemID.CAMPHOR_LOGS);
+			case IRONWOOD:
+				return item("Ironwood logs", ItemID.IRONWOOD_LOGS);
+			case ROSEWOOD:
+				return item("Rosewood logs", ItemID.ROSEWOOD_LOGS);
+			case REDWOOD:
+				return item("Redwood logs", ItemID.REDWOOD_LOGS);
+			default:
+				return null;
+		}
+	}
+
+	/** The crop a patch reading names ("Yew", "Crystal tree"), or null. */
+	public static CropType byReadingName(String name)
+	{
+		for (CropType crop : values())
+		{
+			if (crop.displayName.equalsIgnoreCase(name) || (crop.displayName + " tree").equalsIgnoreCase(name))
+			{
+				return crop;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * How many runs apart this crop gets replanted. Crops that grow faster than the time
 	 * between runs are replanted every run.
 	 */

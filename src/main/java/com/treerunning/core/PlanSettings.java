@@ -20,8 +20,22 @@ public final class PlanSettings
 	private final int goalXp;
 	private final int runsPerDay;
 
+	private final Map<PatchLocation, CropType> overrides;
+
 	public PlanSettings(Map<PatchType, CropType> crops, Set<PatchLocation> enabled, int goalXp, int runsPerDay)
 	{
+		this(crops, enabled, goalXp, runsPerDay, Collections.emptyMap());
+	}
+
+	/**
+	 * @param overrides crops that replace the chosen one at single patches, such as a Farming Guild contract
+	 */
+	public PlanSettings(Map<PatchType, CropType> crops, Set<PatchLocation> enabled, int goalXp, int runsPerDay,
+		Map<PatchLocation, CropType> overrides)
+	{
+		this.overrides = overrides.isEmpty()
+			? Collections.emptyMap()
+			: Collections.unmodifiableMap(new EnumMap<>(overrides));
 		this.crops = Collections.unmodifiableMap(new EnumMap<>(crops));
 		this.enabled = enabled.isEmpty()
 			? Collections.unmodifiableSet(EnumSet.noneOf(PatchLocation.class))
@@ -34,6 +48,19 @@ public final class PlanSettings
 	public CropType cropFor(PatchType type)
 	{
 		return crops.get(type);
+	}
+
+	/** The crop for one patch: an override such as a contract if there is one, else the patch type's crop. */
+	public CropType cropFor(PatchLocation location)
+	{
+		CropType override = overrides.get(location);
+		return override != null ? override : crops.get(location.getPatchType());
+	}
+
+	/** True if the crop at this patch comes from an override (a Farming Guild contract). */
+	public boolean isOverridden(PatchLocation location)
+	{
+		return overrides.containsKey(location);
 	}
 
 	public boolean isEnabled(PatchLocation location)

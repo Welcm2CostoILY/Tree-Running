@@ -142,13 +142,19 @@ public final class HerbPlanner
 			steps.add(new HerbTask.Step(HerbTask.HARVEST, allotments ? "Harvest" + both
 				: "Harvest" + (growing != null ? " " + growing : "")));
 		}
-		if (settings.compost != Compost.NONE)
+		HerbTask.Step composting = settings.compost == Compost.NONE ? null
+			: new HerbTask.Step(HerbTask.COMPOST, allotments && n > 1 ? "Compost both" : "Compost");
+		if (composting != null && settings.compostFirst)
 		{
-			steps.add(new HerbTask.Step(HerbTask.COMPOST, allotments && n > 1 ? "Compost both" : "Compost"));
+			steps.add(composting);
 		}
 		steps.add(new HerbTask.Step(HerbTask.PLANT, allotments
 			? "Plant " + (AllotmentType.SEEDS_PER_PATCH * n) + " " + plant + " seeds"
 			: "Plant " + plant));
+		if (composting != null && !settings.compostFirst)
+		{
+			steps.add(composting);
+		}
 		if (allotments && settings.payForAllotments && location.getAllotmentGardener() >= 0)
 		{
 			steps.add(new HerbTask.Step(HerbTask.PAY, "Pay " + crop.getPaymentQuantity() * n + " " + crop.getPaymentName()

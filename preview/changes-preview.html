@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Running: proposed changes</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #141414; --panel: #282828; --panel-2: #1e1e1e; --line: #3a3a3a;
+  --text: #c8c8c8; --white: #f2f2f2; --muted: #8b8b8b; --orange: #dc8a00;
+  --good: #6cc24a; --bad: #e06c5a; --focus: #ffb84d;
+  --tree: #6cc24a; --fruit: #f0a030; --hard: #c98a4b; --calq: #b07cf0; --cel: #4cc9d9; --red: #e0605a; --crys: #e8e8e8;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--page); color: var(--text); font: 14px/1.4 var(--font); }
+h1 { font-size: 18px; margin: 0 0 4px; color: var(--white); }
+.lead { margin: 0 0 16px; color: var(--muted); max-width: 70ch; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); align-items: start; max-width: 1100px; }
+.card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.card h2 { font-size: 14px; margin: 0 0 2px; color: var(--white); }
+.card .why { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+.panel { background: var(--panel); border-radius: 6px; padding: 10px; }
+.sec { color: var(--orange); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 4px; }
+.sec:first-child { margin-top: 0; }
+.row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.row .v { color: var(--white); text-align: right; }
+.good { color: var(--good) !important; } .bad { color: var(--bad) !important; }
+.muted { color: var(--muted); }
+label.opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+label.opt:last-child { border-bottom: 0; }
+label.opt small { display: block; color: var(--muted); font-size: 11.5px; max-width: 30ch; }
+select, button { font: inherit; color: var(--white); background: #3a3a3a; border: 1px solid #555; border-radius: 4px; padding: 3px 6px; }
+button { cursor: pointer; } button:hover { background: #484848; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--orange); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.item { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #333; }
+.item:last-child { border-bottom: 0; }
+.tag { font-size: 11px; padding: 0 5px; border-radius: 3px; background: #4a3a10; color: #ffcf6b; white-space: nowrap; }
+.step { display: flex; gap: 8px; padding: 3px 0; }
+.step b { color: var(--orange); width: 16px; }
+.inv { display: grid; grid-template-columns: repeat(4, 44px); gap: 4px; background: #3e3529; padding: 8px; border-radius: 4px; width: max-content; }
+.slot { width: 44px; height: 40px; background: #2e271d; border-radius: 3px; display: grid; place-items: center; font-size: 10px; color: #cbb98f; text-align: center; line-height: 1.1; }
+.slot.sap { color: #e8e0c8; }
+.outline-on .slot[data-c] { box-shadow: inset 0 0 0 2px var(--c), 0 0 5px var(--c); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; background: var(--c); }
+.note { margin-top: 10px; padding: 8px; border-left: 3px solid var(--orange); background: #232323; font-size: 12.5px; }
+.segs { display: inline-flex; border: 1px solid #555; border-radius: 4px; overflow: hidden; }
+.segs button { border: 0; border-radius: 0; background: #333; }
+.segs button[aria-pressed=true] { background: var(--orange); color: #111; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 2px 0; } td:last-child { text-align: right; color: var(--white); }
+tr.total td { border-top: 1px solid #555; padding-top: 4px; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Tree Running: proposed changes</h1>
+<p class="lead">Everything here is clickable but fake: nothing is changed in the plugin yet. Try the controls in each box, then tell me what to keep, change or drop.</p>
+
+<div class="grid">
+
+<!-- 1. Contract -->
+<section class="card" aria-labelledby="c1">
+  <h2 id="c1">1. Farming contract overrides the Farming Guild patch</h2>
+  <p class="why">New setting, off by default. When on and you hold a contract, the Guild patch of that type plants the contract crop instead of your choice, and the needs box adds the sapling and its payment.</p>
+  <div class="panel">
+    <label class="opt"><span>Farming contract overrides Guild patches<small>Uses the contract you were given in game</small></span>
+      <input type="checkbox" id="ct-on" checked></label>
+    <label class="opt"><span>Pretend my contract is<small>Preview only. The plugin reads it from the game</small></span>
+      <select id="ct-pick">
+        <option value="">No contract</option>
+        <option value="magic" selected>Magic tree</option>
+        <option value="dragonfruit">Dragonfruit tree</option>
+        <option value="redwood">Redwood tree</option>
+        <option value="ranarr">Ranarr (herb)</option>
+      </select></label>
+  </div>
+  <div class="panel" style="margin-top:8px" aria-live="polite">
+    <div class="sec">Trees: checklist</div>
+    <div id="ct-list"></div>
+    <div class="sec">This run needs</div>
+    <div id="ct-needs"></div>
+  </div>
+  <p class="note">Your normal choice here is <b>Yew</b> (trees) and <b>Papaya</b> (fruit trees), <b>Ranarr</b> for herbs. The contract only changes the Guild patch of the matching type. A finished contract (ready to hand in) stops overriding.</p>
+</section>
+
+<!-- 2. Compost order -->
+<section class="card" aria-labelledby="c2">
+  <h2 id="c2">2. Herb run: compost after planting</h2>
+  <p class="why">New default is plant, then compost. A setting lets you flip it back.</p>
+  <div class="panel">
+    <label class="opt"><span>Compost order<small>When to compost a herb patch</small></span>
+      <span class="segs" role="group" aria-label="Compost order">
+        <button type="button" data-order="after" aria-pressed="true">After planting</button>
+        <button type="button" data-order="before" aria-pressed="false">Before planting</button>
+      </span></label>
+  </div>
+  <div class="panel" style="margin-top:8px">
+    <div class="sec">Herbs: Catherby (Ranarr)</div>
+    <div id="steps"></div>
+  </div>
+  <p class="note">Same order is used in the overlay, the needs box and the allotment steps ("Compost both"). I'm suggesting a setting rather than drag-to-reorder because there are only two sensible orders.</p>
+</section>
+
+<!-- 3. Sapling outlines -->
+<section class="card" aria-labelledby="c3">
+  <h2 id="c3">3. Outline saplings in your inventory by type</h2>
+  <p class="why">Every sapling looks alike. The outline colour tells you which patch it goes in. The patch outline in the world uses the same colour.</p>
+  <div class="panel">
+    <label class="opt"><span>Outline saplings in inventory<small>Setting under "Overlay and highlights"</small></span>
+      <input type="checkbox" id="sap-on" checked></label>
+    <label class="opt"><span>Colour by<small>Which one do you want?</small></span>
+      <span class="segs" role="group" aria-label="Colour by">
+        <button type="button" data-by="patch" aria-pressed="true">Patch type (7)</button>
+        <button type="button" data-by="crop" aria-pressed="false">Each sapling (21)</button>
+      </span></label>
+  </div>
+  <div class="panel" style="margin-top:8px">
+    <div id="inv" class="inv outline-on" aria-label="Example inventory"></div>
+    <div id="legend" class="legend"></div>
+  </div>
+  <p class="note">"Patch type" has few colours you can learn at a glance, and a yew and a magic sapling share a colour because they go to the same patches. "Each sapling" tells every sapling apart, but 21 colours are hard to tell from each other. I lean towards patch type.</p>
+</section>
+
+<!-- 4. Tree profit -->
+<section class="card" aria-labelledby="c4">
+  <h2 id="c4">4. Tree run profit breakdown</h2>
+  <p class="why">Like the herb run's box, so a missing patch or payment shows up. Logs are now counted as produce.</p>
+  <div class="panel">
+    <div class="sec">Profit: this run</div>
+    <table id="profit"></table>
+    <div class="sec">Saplings planted</div>
+    <table id="saps"></table>
+  </div>
+  <div class="panel" style="margin-top:8px">
+    <div class="sec">History row</div>
+    <div class="row"><span>Dec 10, 6:42 pm</span><span class="v">257,883 XP · 23</span></div>
+    <div class="muted" style="font-size:12.5px">41m 12s · +61.4k · seeds −187k · payments −54k</div>
+  </div>
+  <p class="note">The numbers are made up. "Planted 21 of 23" would flag patches the plugin didn't see you plant. The gardener's 200 gp chop fee isn't tracked: the game gives no message for it, so it can't be told apart from chopping yourself.</p>
+</section>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* 1. contract */
+const normal = [
+  { name: 'Yew', where: 'Varrock', note: '' }, { name: 'Papaya', where: 'Catherby', note: '' },
+  { name: 'Yew', where: 'Farming Guild', guild: 'tree' }, { name: 'Papaya', where: 'Farming Guild', guild: 'fruit' },
+];
+const contracts = {
+  magic: { crop: 'Magic', type: 'tree', sap: 'Magic sapling', pay: '25 Coconut' },
+  dragonfruit: { crop: 'Dragonfruit', type: 'fruit', sap: 'Dragonfruit sapling', pay: '15 Coconut' },
+  redwood: { crop: 'Redwood', type: 'redwood', sap: 'Redwood sapling', pay: '6 Dragonfruit' },
+  ranarr: { crop: 'Ranarr', type: 'herb' },
+};
+function renderContract() {
+  const on = $('ct-on').checked, c = on ? contracts[$('ct-pick').value] : null;
+  let rows = normal.map(r => {
+    let crop = r.name, tag = '';
+    if (r.guild && c && c.type === r.guild) { crop = c.crop; tag = '<span class="tag">Farming contract</span>'; }
+    return `<div class="item"><span style="flex:1">${crop}, ${r.where}</span>${tag}</div>`;
+  });
+  if (c && c.type === 'redwood') rows.push(`<div class="item"><span style="flex:1">Redwood, Farming Guild</span><span class="tag">Farming contract</span></div>`);
+  if (c && c.type === 'herb') rows.push(`<div class="item"><span style="flex:1">Ranarr, Farming Guild (Herbs tab)</span><span class="tag">Farming contract</span></div>`);
+  $('ct-list').innerHTML = rows.join('');
+  let needs = ['Yew sapling ×2', 'Papaya sapling ×1', 'Cactus spine ×20', 'Pineapple ×10'];
+  if (c && c.sap) {
+    needs = needs.filter(n => !(c.type === 'tree' && /^Yew/.test(n) && false));
+    if (c.type === 'tree') needs = ['Yew sapling ×1', 'Papaya sapling ×1', 'Cactus spine ×10', 'Pineapple ×10', `<b class="good">${c.sap} ×1</b>`, `<b class="good">${c.pay}</b>`];
+    if (c.type === 'fruit') needs = ['Yew sapling ×2', 'Papaya sapling ×0', 'Cactus spine ×20', 'Pineapple ×0', `<b class="good">${c.sap} ×1</b>`, `<b class="good">${c.pay}</b>`];
+    if (c.type === 'redwood') needs.push(`<b class="good">${c.sap} ×1</b>`, `<b class="good">${c.pay}</b>`);
+  }
+  $('ct-needs').innerHTML = needs.map(n => `<div class="row"><span>${n}</span></div>`).join('');
+}
+['ct-on', 'ct-pick'].forEach(i => $(i).addEventListener('input', renderContract));
+
+/* 2. compost order */
+let order = 'after';
+function renderSteps() {
+  const s = ['Harvest Ranarr', 'Plant Ranarr', 'Compost'];
+  if (order === 'before') s.splice(1, 0, s.pop());
+  $('steps').innerHTML = s.map((t, i) => `<div class="step"><b>${i + 1}</b><span>${t}</span></div>`).join('');
+}
+document.querySelectorAll('[data-order]').forEach(b => b.addEventListener('click', () => {
+  order = b.dataset.order;
+  document.querySelectorAll('[data-order]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderSteps();
+}));
+
+/* 3. sapling outlines */
+const patchColors = { tree: '--tree', fruit: '--fruit', hardwood: '--hard', calquat: '--calq', celastrus: '--cel', redwood: '--red', crystal: '--crys' };
+const cropColors = ['#6cc24a', '#9be36b', '#c4f08a', '#2f9e44', '#f0a030', '#ffc266', '#d9822b', '#c98a4b', '#e6b07a', '#a8672a', '#b07cf0', '#4cc9d9', '#e0605a', '#ff8a85', '#e8e8e8'];
+const saplings = [
+  { n: 'Yew', t: 'tree', i: 0 }, { n: 'Magic', t: 'tree', i: 1 }, { n: 'Papaya', t: 'fruit', i: 4 },
+  { n: 'Palm', t: 'fruit', i: 5 }, { n: 'Ironwood', t: 'hardwood', i: 7 }, { n: 'Ironwood', t: 'hardwood', i: 7 },
+  { n: 'Calquat', t: 'calquat', i: 10 }, { n: 'Redwood', t: 'redwood', i: 12 },
+];
+let by = 'patch';
+function colorOf(s) { return by === 'patch' ? `var(${patchColors[s.t]})` : cropColors[s.i]; }
+function renderInv() {
+  const cells = [];
+  saplings.forEach(s => cells.push(`<div class="slot sap" data-c="1" style="--c:${colorOf(s)}" title="${s.n} sapling">${s.n}<br>sapling</div>`));
+  ['Bucket', 'Spade', 'Rake', 'Seed dibber', 'Coconut ×25', 'Coins', 'Secateurs', 'Ultracompost'].forEach(t => cells.push(`<div class="slot">${t}</div>`));
+  $('inv').innerHTML = cells.join('');
+  $('inv').className = 'inv' + ($('sap-on').checked ? ' outline-on' : '');
+  const seen = new Map();
+  saplings.forEach(s => { const k = by === 'patch' ? s.t : s.n; if (!seen.has(k)) seen.set(k, s); });
+  $('legend').innerHTML = $('sap-on').checked ? [...seen.entries()].map(([k, s]) => `<span><span class="dot" style="--c:${colorOf(s)}"></span>${by === 'patch' ? k + ' patch' : k}</span>`).join('') : '<span class="muted">Outlines off</span>';
+}
+$('sap-on').addEventListener('input', renderInv);
+document.querySelectorAll('[data-by]').forEach(b => b.addEventListener('click', () => {
+  by = b.dataset.by;
+  document.querySelectorAll('[data-by]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderInv();
+}));
+
+/* 4. profit */
+const fmt = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
+$('profit').innerHTML = [
+  ['Produce (fruit, logs, bark)', 208400, 'good'], ['Saplings planted', -187000, 'bad'], ['Gardener payments', -54000, 'bad'], ['Profit', 208400 - 187000 - 54000, ''],
+].map(([l, v, c], i) => `<tr class="${i === 3 ? 'total' : ''}"><td>${l}</td><td class="${i === 3 ? (v >= 0 ? 'good' : 'bad') : c}">${fmt(v)}</td></tr>`).join('');
+$('saps').innerHTML = [['Planted', '21 of 23 patches'], ['Redwood', '1'], ['Ironwood', '4'], ['Magic', '3'], ['Papaya', '2'], ['Others', '11']]
+  .map(([l, v]) => `<tr><td class="muted">${l}</td><td>${v}</td></tr>`).join('');
+
+renderContract(); renderSteps(); renderInv();
+</script>
+</body>
+</html>

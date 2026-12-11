@@ -16,12 +16,10 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
 /**
  * Outlines in the game world: the next tree patch brightly, other due tree patches and
- * herb patches more faintly, and the gardener of a patch you've planted but not paid.
+ * herb patches more faintly (each kind of tree patch in its own colour), and the gardener of a patch you've planted but not paid.
  */
 class PatchHighlightOverlay extends Overlay
 {
-	private static final Color NEXT = new Color(0x6C, 0xC2, 0x4A);
-	private static final Color OTHER = new Color(0xE0, 0xC0, 0x40, 0x90);
 	private static final Color HERB = new Color(0x8F, 0xD1, 0x6A, 0xC0);
 	private static final Color PAY = new Color(0xFF, 0x98, 0x1F);
 
@@ -35,6 +33,11 @@ class PatchHighlightOverlay extends Overlay
 		this.outlines = outlines;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
+	}
+
+	private static Color faint(Color c)
+	{
+		return new Color(c.getRed(), c.getGreen(), c.getBlue(), 0x90);
 	}
 
 	@Override
@@ -60,7 +63,9 @@ class PatchHighlightOverlay extends Overlay
 				if (object != null)
 				{
 					boolean isNext = item.getKey().equals(nextKey);
-					outlines.drawOutline(object, isNext ? 3 : 2, isNext ? NEXT : OTHER, isNext ? 4 : 2);
+					// Each kind of patch has its own colour (the same as its saplings in your inventory).
+					Color colour = plugin.colourFor(item.getTask().getCrop().getPatchType());
+					outlines.drawOutline(object, isNext ? 3 : 2, isNext ? colour : faint(colour), isNext ? 4 : 2);
 				}
 			}
 			for (HerbTask task : d.herbTasks)

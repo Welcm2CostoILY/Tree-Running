@@ -41,6 +41,7 @@ test {
 		includeTestsMatching 'com.treerunning.core.*'
 		includeTestsMatching 'com.treerunning.RunStateTest'
 		includeTestsMatching 'com.treerunning.DragHandleTest'
+		includeTestsMatching 'com.treerunning.SettingsCatalogTest'
 		includeTestsMatching 'com.treerunning.data.*'
 	}
 }

@@ -338,13 +338,12 @@ class TreeRunningPanel extends PluginPanel
 	 * Builds the Settings tab from the config. Called once at startup, on the Swing thread, before the
 	 * route editor is loaded into its boxes.
 	 */
-	void buildSettings(java.util.function.Function<java.lang.reflect.Method, Object> reader,
-		java.util.function.BiConsumer<String, Object> writer)
+	void buildSettings(TreeRunningConfig config, java.util.function.BiConsumer<String, Object> writer)
 	{
 		Map<String, JComponent> extras = new java.util.LinkedHashMap<>();
 		extras.put("route", routeBox);
 		extras.put("travel", travelBox);
-		new SettingsTab(reader, writer).populate(settingsTab, extras);
+		new SettingsTab(config, writer).populate(settingsTab, extras);
 		settingsTab.revalidate();
 		settingsTab.repaint();
 	}

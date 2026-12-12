@@ -314,7 +314,7 @@ public class TreeRunningPlugin extends Plugin
 		panel = new TreeRunningPanel(this);
 		SwingUtilities.invokeLater(() ->
 		{
-			panel.buildSettings(this::readSetting, this::setSetting);
+			panel.buildSettings(config, this::setSetting);
 			panel.loadRouteEditor();
 		});
 		navButton = NavigationButton.builder()
@@ -1922,19 +1922,6 @@ public class TreeRunningPlugin extends Plugin
 	}
 
 	// ------------------------------------------------------------------ settings
-
-	/** The current value of a setting (with its default), for the Settings tab. */
-	private Object readSetting(java.lang.reflect.Method item)
-	{
-		try
-		{
-			return item.invoke(config);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			return null;
-		}
-	}
 
 	void setSetting(String key, Object value)
 	{

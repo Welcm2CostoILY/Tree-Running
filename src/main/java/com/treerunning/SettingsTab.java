@@ -15,18 +15,13 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Rectangle2D;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BiConsumer;
-import java.util.function.Function;
 import javax.swing.Box;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
@@ -39,16 +34,14 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.border.EmptyBorder;
-import net.runelite.client.config.ConfigItem;
-import net.runelite.client.config.Range;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
 /**
- * The Settings tab. Its controls are built from the items in {@link TreeRunningConfig}, so a new
- * setting appears here when it's added there: a checkbox for a boolean, a list for an enum, a number
- * box for an int and a colour picker for a colour. Values are read and saved through the two
- * functions it is given, which keeps this class free of the plugin and lets the dev snapshot use it.
+ * The Settings tab. Its controls come from the list in {@link SettingsCatalog}: a checkbox for a
+ * yes/no, a list for a choice, a number box for a number and a colour picker for a colour. Values are
+ * read from the config and saved through the writer it is given, which keeps this class free of the
+ * plugin and lets the dev snapshot use it.
  *
  * <p>RuneLite's own menu shows none of these (they're all hidden in the config).
  */
@@ -91,20 +84,16 @@ final class SettingsTab
 		{"how", "How it works", false, false},
 	};
 
-	/** Config items the plugin keeps for itself; they are not settings to show. */
-	private static final Set<String> INTERNAL = new HashSet<>(Arrays.asList(
-		"bankFilter", "stopOrder", "patchOrder", "travelText", "bankStops", "herbOrder", "settingsMoved"));
-
 	/** Dev snapshots only: start every section open (-DopenAllSettings=true). */
 	private static final boolean OPEN_ALL = Boolean.getBoolean("openAllSettings");
 
-	private final Function<Method, Object> reader;
+	private final TreeRunningConfig config;
 	private final BiConsumer<String, Object> writer;
 	private final Map<String, JComponent> rows = new HashMap<>();
 
-	SettingsTab(Function<Method, Object> reader, BiConsumer<String, Object> writer)
+	SettingsTab(TreeRunningConfig config, BiConsumer<String, Object> writer)
 	{
-		this.reader = reader;
+		this.config = config;
 		this.writer = writer;
 	}
 
@@ -113,7 +102,7 @@ final class SettingsTab
 	{
 		target.removeAll();
 		rows.clear();
-		List<Item> items = items();
+		List<SettingsCatalog.Def> items = SettingsCatalog.all(config);
 		for (Object[] section : SECTIONS)
 		{
 			String key = (String) section[0];
@@ -128,8 +117,8 @@ final class SettingsTab
 			}
 			else
 			{
-				List<Item> mine = new ArrayList<>();
-				for (Item item : items)
+				List<SettingsCatalog.Def> mine = new ArrayList<>();
+				for (SettingsCatalog.Def item : items)
 				{
 					if (key.equals(item.section))
 					{
@@ -151,44 +140,7 @@ final class SettingsTab
 
 	// ------------------------------------------------------------------ items
 
-	private static final class Item
-	{
-		final Method method;
-		final ConfigItem config;
-		final String section;
-		final Range range;
-
-		Item(Method method, ConfigItem config, Range range)
-		{
-			this.method = method;
-			this.config = config;
-			this.section = config.section();
-			this.range = range;
-		}
-
-		String key()
-		{
-			return config.keyName();
-		}
-	}
-
-	/** The settings in the order RuneLite's own menu used: by position, then name. */
-	private static List<Item> items()
-	{
-		List<Item> items = new ArrayList<>();
-		for (Method method : TreeRunningConfig.class.getMethods())
-		{
-			ConfigItem config = method.getAnnotation(ConfigItem.class);
-			if (config != null && !INTERNAL.contains(config.keyName()))
-			{
-				items.add(new Item(method, config, method.getAnnotation(Range.class)));
-			}
-		}
-		items.sort(Comparator.<Item>comparingInt(i -> i.config.position()).thenComparing(i -> i.config.name()));
-		return items;
-	}
-
-	private JComponent itemsBody(List<Item> items, boolean groupByPlace)
+	private JComponent itemsBody(List<SettingsCatalog.Def> items, boolean groupByPlace)
 	{
 		JPanel body = TreeRunningPanel.column();
 		body.setBorder(new EmptyBorder(2, 4, 4, 0));
@@ -197,18 +149,18 @@ final class SettingsTab
 		Map<String, Integer> perPlace = new HashMap<>();
 		if (groupByPlace)
 		{
-			for (Item item : items)
+			for (SettingsCatalog.Def item : items)
 			{
 				perPlace.merge(place(item), 1, Integer::sum);
 			}
 		}
-		Map<String, List<Item>> groups = new LinkedHashMap<>();
-		for (Item item : items)
+		Map<String, List<SettingsCatalog.Def>> groups = new LinkedHashMap<>();
+		for (SettingsCatalog.Def item : items)
 		{
 			String place = groupByPlace && perPlace.getOrDefault(place(item), 0) >= 2 ? place(item) : "";
 			groups.computeIfAbsent(place, k -> new ArrayList<>()).add(item);
 		}
-		for (Map.Entry<String, List<Item>> group : groups.entrySet())
+		for (Map.Entry<String, List<SettingsCatalog.Def>> group : groups.entrySet())
 		{
 			if (!group.getKey().isEmpty())
 			{
@@ -218,29 +170,27 @@ final class SettingsTab
 				head.setAlignmentX(Component.LEFT_ALIGNMENT);
 				body.add(head);
 			}
-			for (Item item : group.getValue())
+			for (SettingsCatalog.Def item : group.getValue())
 			{
-				String label = group.getKey().isEmpty() ? item.config.name() : capitalise(rest(item));
+				String label = group.getKey().isEmpty() ? item.name : capitalise(rest(item));
 				JComponent row = row(item, label);
-				rows.put(item.key(), row);
+				rows.put(item.key, row);
 				body.add(row);
 			}
 		}
 		return body;
 	}
 
-	private static String place(Item item)
+	private static String place(SettingsCatalog.Def item)
 	{
-		String name = item.config.name();
-		int colon = name.indexOf(": ");
-		return colon < 0 ? name : name.substring(0, colon);
+		int colon = item.name.indexOf(": ");
+		return colon < 0 ? item.name : item.name.substring(0, colon);
 	}
 
-	private static String rest(Item item)
+	private static String rest(SettingsCatalog.Def item)
 	{
-		String name = item.config.name();
-		int colon = name.indexOf(": ");
-		return colon < 0 ? name : name.substring(colon + 2);
+		int colon = item.name.indexOf(": ");
+		return colon < 0 ? item.name : item.name.substring(colon + 2);
 	}
 
 	private static String capitalise(String s)
@@ -248,57 +198,54 @@ final class SettingsTab
 		return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
 	}
 
-	private JComponent row(Item item, String label)
+	private JComponent row(SettingsCatalog.Def item, String label)
 	{
-		Class<?> type = item.method.getReturnType();
-		Object value = reader.apply(item.method);
+		Object value = item.value.get();
 		JComponent row;
-		if (type == boolean.class || type == Boolean.class)
+		switch (item.kind)
 		{
-			javax.swing.JCheckBox box = TreeRunningPanel.checkBox(label, Boolean.TRUE.equals(value));
-			box.addItemListener(e -> writer.accept(item.key(), box.isSelected()));
-			row = box;
-		}
-		else if (type.isEnum())
-		{
-			@SuppressWarnings({"unchecked", "rawtypes"})
-			JComboBox<Object> combo = new JComboBox(type.getEnumConstants());
-			combo.setSelectedItem(value);
-			combo.setFont(FontManager.getRunescapeSmallFont());
-			combo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
-			combo.setAlignmentX(Component.LEFT_ALIGNMENT);
-			combo.addActionListener(e ->
+			case CHECK:
 			{
-				writer.accept(item.key(), combo.getSelectedItem());
-				if ("goalType".equals(item.key()))
+				javax.swing.JCheckBox box = TreeRunningPanel.checkBox(label, Boolean.TRUE.equals(value));
+				box.addItemListener(e -> writer.accept(item.key, box.isSelected()));
+				row = box;
+				break;
+			}
+			case CHOICE:
+			{
+				JComboBox<Object> combo = new JComboBox<>(item.choices);
+				combo.setSelectedItem(value);
+				combo.setFont(FontManager.getRunescapeSmallFont());
+				combo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+				combo.setAlignmentX(Component.LEFT_ALIGNMENT);
+				combo.addActionListener(e ->
 				{
-					syncGoalRows();
-				}
-			});
-			row = stacked(label, combo);
+					writer.accept(item.key, combo.getSelectedItem());
+					if ("goalType".equals(item.key))
+					{
+						syncGoalRows();
+					}
+				});
+				row = stacked(label, combo);
+				break;
+			}
+			case NUMBER:
+			{
+				int current = value instanceof Integer ? (Integer) value : item.min;
+				SpinnerNumberModel model = new SpinnerNumberModel(Math.max(item.min, Math.min(item.max, current)), item.min, item.max, 1);
+				JSpinner spinner = new JSpinner(model);
+				spinner.setFont(FontManager.getRunescapeSmallFont());
+				spinner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+				spinner.setAlignmentX(Component.LEFT_ALIGNMENT);
+				spinner.addChangeListener(e -> writer.accept(item.key, model.getNumber().intValue()));
+				row = stacked(label, spinner);
+				break;
+			}
+			default:
+				row = colourRow(item, label, value instanceof Color ? (Color) value : Color.WHITE);
+				break;
 		}
-		else if (type == int.class || type == Integer.class)
-		{
-			int min = item.range != null ? item.range.min() : 0;
-			int max = item.range != null ? item.range.max() : Integer.MAX_VALUE;
-			int current = value instanceof Integer ? (Integer) value : min;
-			SpinnerNumberModel model = new SpinnerNumberModel(Math.max(min, Math.min(max, current)), min, max, 1);
-			JSpinner spinner = new JSpinner(model);
-			spinner.setFont(FontManager.getRunescapeSmallFont());
-			spinner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
-			spinner.setAlignmentX(Component.LEFT_ALIGNMENT);
-			spinner.addChangeListener(e -> writer.accept(item.key(), model.getNumber().intValue()));
-			row = stacked(label, spinner);
-		}
-		else if (type == Color.class)
-		{
-			row = colourRow(item, label, value instanceof Color ? (Color) value : Color.WHITE);
-		}
-		else
-		{
-			row = stacked(label, TreeRunningPanel.small(String.valueOf(value), ColorScheme.LIGHT_GRAY_COLOR));
-		}
-		row.setToolTipText(item.config.description());
+		row.setToolTipText(item.description);
 		return row;
 	}
 
@@ -316,7 +263,7 @@ final class SettingsTab
 		return row;
 	}
 
-	private JComponent colourRow(Item item, String label, Color initial)
+	private JComponent colourRow(SettingsCatalog.Def item, String label, Color initial)
 	{
 		JPanel row = new JPanel(new BorderLayout(6, 0));
 		row.setOpaque(false);
@@ -336,7 +283,7 @@ final class SettingsTab
 			if (chosen != null)
 			{
 				swatch.setBackground(chosen);
-				writer.accept(item.key(), chosen);
+				writer.accept(item.key, chosen);
 			}
 		});
 		row.add(swatch, BorderLayout.WEST);

@@ -49,22 +49,6 @@ import javax.swing.SwingUtilities;
  */
 public class PanelSnapshot
 {
-	/** A setting's default, read by running the config interface's default method on a stand-in. */
-	private static Object defaultSetting(java.lang.reflect.Method item)
-	{
-		try
-		{
-			Class<TreeRunningConfig> type = TreeRunningConfig.class;
-			Object stand = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> null);
-			return java.lang.invoke.MethodHandles.privateLookupIn(type, java.lang.invoke.MethodHandles.lookup())
-				.unreflectSpecial(item, type).bindTo(stand).invoke();
-		}
-		catch (Throwable e)
-		{
-			throw new RuntimeException(e);
-		}
-	}
-
 	public static void main(String[] args) throws Exception
 	{
 		File outDir = new File(args.length > 0 ? args[0] : "build/snapshots");
@@ -245,7 +229,7 @@ public class PanelSnapshot
 		SwingUtilities.invokeAndWait(() ->
 		{
 			TreeRunningPanel panel = new TreeRunningPanel(null);
-			panel.buildSettings(PanelSnapshot::defaultSetting, (key, value) -> { });
+			panel.buildSettings(DefaultConfig.create(), (key, value) -> { });
 			panel.loadRouteEditor(banks, RouteOrder.defaults(), com.treerunning.core.HerbOrder.defaults(), travel, new EnumMap<>(HerbLocation.class),
 				location -> location != PatchLocation.CRYSTAL_PRIFDDINAS, location -> location != HerbLocation.HARMONY_ISLAND);
 			panel.update(data);

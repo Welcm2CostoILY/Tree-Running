@@ -49,6 +49,22 @@ import javax.swing.SwingUtilities;
  */
 public class PanelSnapshot
 {
+	/** A setting's default, read by running the config interface's default method on a stand-in. */
+	private static Object defaultSetting(java.lang.reflect.Method item)
+	{
+		try
+		{
+			Class<TreeRunningConfig> type = TreeRunningConfig.class;
+			Object stand = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, a) -> null);
+			return java.lang.invoke.MethodHandles.privateLookupIn(type, java.lang.invoke.MethodHandles.lookup())
+				.unreflectSpecial(item, type).bindTo(stand).invoke();
+		}
+		catch (Throwable e)
+		{
+			throw new RuntimeException(e);
+		}
+	}
+
 	public static void main(String[] args) throws Exception
 	{
 		File outDir = new File(args.length > 0 ? args[0] : "build/snapshots");
@@ -229,17 +245,19 @@ public class PanelSnapshot
 		SwingUtilities.invokeAndWait(() ->
 		{
 			TreeRunningPanel panel = new TreeRunningPanel(null);
-			panel.loadRouteEditor(banks, RouteOrder.defaults(), travel, new EnumMap<>(HerbLocation.class),
+			panel.buildSettings(PanelSnapshot::defaultSetting, (key, value) -> { });
+			panel.loadRouteEditor(banks, RouteOrder.defaults(), com.treerunning.core.HerbOrder.defaults(), travel, new EnumMap<>(HerbLocation.class),
 				location -> location != PatchLocation.CRYSTAL_PRIFDDINAS, location -> location != HerbLocation.HARMONY_ISLAND);
 			panel.update(data);
 			JTabbedPane tabs = (JTabbedPane) panel.getComponent(0);
 			for (int i = 0; i < tabs.getTabCount(); i++)
 			{
 				tabs.setSelectedIndex(i);
-				panel.setSize(new Dimension(242, 2600));
+				int height = i == tabs.getTabCount() - 1 ? 5200 : 2600;
+				panel.setSize(new Dimension(242, height));
 				layoutAll(panel);
 				int scale = Integer.getInteger("snapshotScale", 1);
-				BufferedImage image = new BufferedImage(242 * scale, 2600 * scale, BufferedImage.TYPE_INT_RGB);
+				BufferedImage image = new BufferedImage(242 * scale, height * scale, BufferedImage.TYPE_INT_RGB);
 				Graphics2D g = image.createGraphics();
 				g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 				g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);

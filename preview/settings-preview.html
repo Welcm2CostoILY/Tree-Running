@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Running: Settings tab preview</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #141414; --panel: #282828; --panel-2: #1e1e1e; --line: #3a3a3a;
+  --text: #c8c8c8; --white: #f2f2f2; --muted: #8b8b8b; --orange: #dc8a00; --good: #6cc24a; --focus: #ffb84d;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--page); color: var(--text); font: 14px/1.4 var(--font); }
+h1 { font-size: 18px; margin: 0 0 4px; color: var(--white); }
+h2 { font-size: 14px; margin: 0 0 4px; color: var(--white); }
+.lead { margin: 0 0 16px; color: var(--muted); max-width: 70ch; }
+.wrap { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.side { max-width: 380px; }
+.card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+.card p { margin: 4px 0; color: var(--muted); font-size: 12.5px; }
+.card ul { margin: 6px 0 0 18px; padding: 0; font-size: 12.5px; color: var(--text); }
+/* the side panel: RuneLite's is 242px wide */
+.rl { width: 242px; background: #282828; border: 1px solid #444; font-size: 12px; }
+.tabs { display: flex; border-bottom: 1px solid #444; }
+.tabs button { flex: 1; padding: 5px 0; font-size: 11px; background: #1e1e1e; color: var(--muted); border: 0; border-right: 1px solid #333; border-radius: 0; cursor: pointer; font-family: inherit; }
+.tabs button.gear { flex: none; width: 30px; font-size: 14px; padding: 4px 0; }
+.tabs button[aria-selected=true] { background: #282828; color: var(--white); box-shadow: inset 0 -2px var(--orange); }
+.body { padding: 8px; max-height: 640px; overflow: auto; }
+.hd { width: 100%; text-align: left; background: #1e1e1e; border: 0; color: var(--orange); font: 600 12px var(--font); padding: 6px 8px; margin-top: 4px; cursor: pointer; display: flex; justify-content: space-between; border-radius: 3px; }
+.hd:hover { background: #2c2c2c; }
+.sub { color: var(--white); font-weight: 600; margin: 8px 0 2px; font-size: 11.5px; }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 2px; min-height: 26px; }
+.opt > span { flex: 1; color: var(--text); }
+.opt input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--orange); flex: none; }
+select, input[type=number], input[type=text] { font: inherit; color: var(--white); background: #3a3a3a; border: 1px solid #555; border-radius: 3px; padding: 2px 4px; max-width: 108px; }
+input[type=number] { width: 70px; }
+input[type=text].wide { width: 100%; max-width: none; margin-bottom: 4px; }
+input[type=color] { width: 40px; height: 22px; padding: 0; border: 1px solid #555; background: #3a3a3a; }
+.m { color: var(--muted); font-size: 11px; margin: 2px 2px 6px; }
+.m.off { opacity: .6; }
+.stop { color: var(--orange); font-weight: 600; margin-top: 8px; display: flex; justify-content: space-between; }
+.arrows button { background: #3a3a3a; color: var(--white); border: 1px solid #555; border-radius: 3px; width: 20px; padding: 0; cursor: pointer; }
+.btn { background: #3a3a3a; color: var(--white); border: 1px solid #555; border-radius: 3px; padding: 3px 8px; cursor: pointer; font: inherit; }
+.hint { padding: 8px; margin: 4px 0; border-left: 3px solid var(--orange); background: #232323; color: var(--muted); }
+.feat { border: 1px solid #555; background: #1e1e1e; padding: 6px 8px; margin-bottom: 4px; }
+.feat b { color: var(--orange); display: block; margin-bottom: 3px; }
+.feat div { margin: 2px 0; color: var(--text); }
+.grab { cursor: grab; color: var(--muted); padding: 0 4px; user-select: none; font-size: 13px; }
+.grp { border-radius: 3px; }
+.grp.dragging, .prow.dragging { opacity: .4; }
+.over { box-shadow: 0 -2px 0 var(--orange); }
+.prow { display: flex; align-items: center; justify-content: space-between; padding: 1px 0 1px 8px; color: var(--white); }
+.rlmenu { width: 242px; background: #282828; border: 1px solid #444; padding: 8px; font-size: 12px; color: var(--muted); }
+.rlmenu b { color: var(--white); display: block; margin-bottom: 4px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<h1>Tree Running: Settings tab</h1>
+<p class="lead">Clickable but fake: nothing in the plugin has changed yet. Open and close the sections, flip the controls, and switch tabs. Tell me what to keep, change or drop.</p>
+
+<div class="wrap">
+  <div>
+    <div class="rl" role="group" aria-label="Side panel preview">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="false" data-t="XP">XP</button>
+        <button role="tab" aria-selected="false" data-t="Trees">Trees</button>
+        <button role="tab" aria-selected="false" data-t="Herbs">Herbs</button>
+        <button role="tab" aria-selected="false" data-t="Supplies">Supplies</button>
+        <button role="tab" class="gear" aria-selected="true" data-t="Settings" aria-label="Settings" title="Settings">⚙</button>
+      </div>
+      <div class="body" id="body"></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>What changes</h2>
+      <ul>
+        <li>A fifth tab with a <b>gear icon</b> instead of a name, so it's narrower than the four main tabs. It holds every option from RuneLite's menu, in the same sections and order.</li>
+        <li>A <b>Newest features</b> box at the bottom of the tab lists what the latest update added.</li>
+        <li><b>Drag to reorder:</b> grab the ⠿ handle on a stop or patch and drop it where you want. The ▲▼ buttons stay for keyboard use.</li>
+        <li><b>Herb run route</b> replaces the two herb sections: one list like the tree route editor, with the herb patch order (new, herbs had no order setting before) and each patch's travel note under its name.</li>
+        <li>The route editor and herb travel notes move here from the XP tab. The XP tab is stats only again.</li>
+        <li>Same saved settings as today, so nobody loses theirs. Anything you set in RuneLite's menu before the update carries over.</li>
+        <li>Sections open and close. Every section starts closed. A <b>How it works</b> section near the bottom explains ticking, profit, supplies and more.</li>
+        <li>Colours use a colour picker, like RuneLite's.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>RuneLite's menu afterwards</h2>
+      <p>The options there are hidden. The page shows one note pointing to the gear tab. The "Settings have moved" message on the XP tab is gone.</p>
+      <div class="rlmenu"><b>Tree Running</b>Settings have moved<br>"Open the Tree Running side panel, then the gear tab"</div>
+    </div>
+    <div class="card">
+      <h2>My calls (say if you disagree)</h2>
+      <ul>
+        <li>Drag works within a group: stops move among stops, patches within their stop, herb patches among herb patches. A patch can't jump to another stop.</li>
+        <li>Panel settings take effect at once, like RuneLite's. No Save button.</li>
+        <li>The goal XP box only shows when Goal type is XP, and the goal level box when it's Level.</li>
+        <li>Herb patches that can't have allotments (Troll Stronghold, Weiss) don't show that box.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const body = document.getElementById('body');
+const herbs = ['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Huasca','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol'];
+const crops = (a) => a;
+const opt = (label, type, val, choices) => ({label, type, val, choices});
+const cb = (l, v = true) => opt(l, 'cb', v);
+const sel = (l, ch, v) => opt(l, 'sel', v ?? ch[0], ch);
+const num = (l, v) => opt(l, 'num', v);
+const col = (l, v) => opt(l, 'col', v);
+
+const treePatches = {
+  'Trees': ['Farming Guild','Gnome Stronghold','Falador Park','Taverley','Varrock Castle','Lumbridge','Nemus Retreat'],
+  'Fruit trees': ['Farming Guild','Gnome Stronghold','Tree Gnome Village','Catherby','Brimhaven','Kastori','Lletya'],
+  'Calquat': ['Tai Bwo Wannai','Kastori','The Summer Shore'],
+  'Other': ['Celastrus: Farming Guild','Redwood: Farming Guild','Hespori: Farming Guild','Crystal tree: Prifddinas'],
+  'Hardwood': ['Locus Oasis',"Anglers' Retreat",'Fossil Island East','Fossil Island Middle','Fossil Island West'],
+};
+const herbPlaces = [['Farming Guild',1],['Hosidius',1],['Ortus Farm',1],['Catherby',1],['Ardougne',1],['Falador',1],['Port Phasmatys',1],['Harmony Island',1],['Troll Stronghold',0],['Weiss',0]];
+
+const sections = [
+  {name:'Goal', open:false, items:[sel('Goal type',['Level','XP'],'Level'), num('Goal level',99), num('Tree runs per day',1), num('Herb runs per day',0), num('Runs to average',5)]},
+  {name:'Tree crops', open:false, items:[sel('Tree patches',['Oak','Willow','Maple','Yew','Magic'],'Yew'), sel('Fruit tree patches',['Apple','Banana','Orange','Curry','Pineapple','Papaya','Palm','Dragonfruit'],'Papaya'), sel('Hardwood patches',['Teak','Mahogany','Camphor','Ironwood','Rosewood'],'Ironwood'), cb('Follow my Farming Guild contract', false)]},
+  {name:'Tree patches', open:false, custom:()=>{
+    const f=document.createDocumentFragment();
+    for (const [g,list] of Object.entries(treePatches)) { f.append(sub(g)); list.forEach(n=>f.append(row(cb(n)))); }
+    return f; }},
+  {name:'Herb runs', open:false, items:[sel('Compost',['None','Compost','Supercompost','Ultracompost'],'Ultracompost'), sel('Compost order',['After planting','Before planting']), cb("Ignore seed costs (ironman)", false), cb('Magic secateurs', false), cb('Farming cape', false), sel('Kandarin diary',['None','Medium','Hard','Elite']), cb('Hard Kourend & Kebos diary', false), sel('Allotment crop',['Potato','Onion','Cabbage','Tomato','Sweetcorn','Strawberry','Watermelon','Snape grass'],'Snape grass'), cb('Pay to protect allotments', true), cb('Tell me when herbs are ready', true), cb('Herbs on the way', false)]},
+  {name:'Herb patches', open:false, custom:()=>{
+    const f=document.createDocumentFragment();
+    herbPlaces.forEach(([n,a])=>{ f.append(sub(n)); f.append(row(cb('Use')));
+      f.append(row(sel('Herb',herbs,'Ranarr'))); if(a) f.append(row(cb('Also allotments', false))); });
+    return f; }},
+  {name:'Overlay and highlights', open:false, items:[cb('Show checklist overlay'), cb('Only during a run', false), cb('Highlight patches'), cb('Highlight unpaid gardeners'), cb('Hint arrow to next patch'), cb('Outline saplings by patch type')]},
+  {name:'Sapling and patch colours', open:false, items:[col('Tree patch','#6cc24a'), col('Fruit tree patch','#f0a030'), col('Hardwood patch','#c98a4b'), col('Calquat patch','#b07cf0'), col('Celastrus patch','#4cc9d9'), col('Redwood patch','#e0605a'), col('Crystal tree patch','#e8e8e8'), col('Hespori patch','#ff5fb8')]},
+  {name:'Route editor', open:false, custom:()=>{
+    const f=document.createDocumentFragment();
+    f.append(hint('Drag the grip (or use the arrows) to move a stop or a patch. Under each stop is its travel note, which you can rewrite. Add a bank stop wherever you like to restock. You can turn patches on or off in the other sections.'));
+    const list=document.createElement('div'); list.dataset.kind='stop';
+    [['Farming Guild','Jewellery box → Farming Guild',['Tree','Fruit tree','Hespori']],['Gnome Stronghold','Spirit tree → Gnome Stronghold',['Tree','Fruit tree']],['Catherby','Catherby teleport tab, walk east',['Fruit tree']]].forEach(([n,t,ps])=>{
+      const g=document.createElement('div'); g.className='grp';
+      const s=document.createElement('div'); s.className='stop'; s.innerHTML='<span><span class="grab" title="Drag to move">⠿</span>'+n+'</span><span class="arrows"><button aria-label="Move up">▲</button> <button aria-label="Move down">▼</button></span>'; g.append(s);
+      const i=document.createElement('input'); i.type='text'; i.className='wide'; i.value=t; g.append(i);
+      const pl=document.createElement('div'); pl.dataset.kind='patch';
+      ps.forEach(p=>{ const r=document.createElement('div'); r.className='prow'; r.innerHTML='<span><span class="grab" title="Drag to move">⠿</span>'+p+'</span>'; pl.append(r); });
+      g.append(pl); list.append(g);
+    });
+    f.append(list);
+    const a=document.createElement('button'); a.className='btn'; a.textContent='+ Add bank stop'; f.append(a); return f; }},
+  {name:'Herb run route', open:false, custom:()=>{
+    const f=document.createDocumentFragment();
+    f.append(hint('Drag the grip (or use the arrows) to put your herb patches in the order you visit them. Under each one is its travel note: rewrite it, or clear it to hide it. Patches you\'ve turned off are greyed out.'));
+    const list=document.createElement('div'); list.dataset.kind='stop';
+    const notes={'Farming Guild':'Jewellery box → Farming Guild','Hosidius':'Portal nexus → Kourend Castle, run south','Ortus Farm':'Civitas illa Fortis teleport, run to Ortus Farm','Catherby':'Portal nexus → Catherby','Ardougne':'Ardougne cloak → Ardougne farm','Falador':'Explorer\'s ring → cabbage patch, run north','Port Phasmatys':'Ectophial → Port Phasmatys, run west','Harmony Island':'Harmony Island teleport','Troll Stronghold':'Stronghold teleport, climb to the roof','Weiss':'Icy basalt → Weiss'};
+    herbPlaces.forEach(([n],k)=>{
+      const g=document.createElement('div'); g.className='grp';
+      const off=(n==='Weiss');
+      const s=document.createElement('div'); s.className='stop'; s.innerHTML='<span><span class="grab" title="Drag to move">⠿</span>'+n+(off?' <span class="m off">(off in the settings)</span>':'')+'</span><span class="arrows"><button aria-label="Move up">▲</button> <button aria-label="Move down">▼</button></span>'; if(off) s.style.opacity='.55'; g.append(s);
+      const i=document.createElement('input'); i.type='text'; i.className='wide'; i.value=notes[n]; g.append(i);
+      list.append(g);
+    });
+    f.append(list); return f; }},
+  {name:'Debug', open:false, items:[cb('Debug log', false)]},
+  {name:'How it works', open:false, custom:()=>{
+    const f=document.createDocumentFragment();
+    [['Ticking patches',"A tree patch ticks off once you've checked its health (if it needed it), cleared it, planted it and paid for it. Opening your bank ticks off the next bank stop."],['Finish run',"Press Finish run when you're done. It saves your XP, run time, profit and growth timers."],['Profit',"Harvests are valued at today's prices, minus what you spent on seeds, compost and payments."],['Supplies','"Have" is what is in your bank, the Farming Guild seed vault and your inventory, as of the last time you opened each.'],['Prices','They come from the OSRS Wiki, kept up to date by RuneLite. Hespori seeds can\'t be traded.'],['Disease-free (DF)',"A DF herb patch can't get diseased, so put your most valuable seeds there."],['Ready times','Hardwood and Hespori timers start out wide and get more accurate as you do more runs.']].forEach(([a,b])=>{ f.append(sub(a)); const d=document.createElement('div'); d.className='m'; d.textContent=b; f.append(d); });
+    return f; }},
+];
+
+function sub(t){ const d=document.createElement('div'); d.className='sub'; d.textContent=t; return d; }
+function hint(t){ const d=document.createElement('div'); d.className='hint'; d.textContent=t; return d; }
+function row(o){
+  const l=document.createElement('label'); l.className='opt';
+  const s=document.createElement('span'); s.textContent=o.label; l.append(s);
+  let c;
+  if(o.type==='cb'){ c=document.createElement('input'); c.type='checkbox'; c.checked=o.val; }
+  else if(o.type==='sel'){ c=document.createElement('select'); o.choices.forEach(x=>{const e=document.createElement('option'); e.textContent=x; if(x===o.val) e.selected=true; c.append(e);}); }
+  else if(o.type==='num'){ c=document.createElement('input'); c.type='number'; c.value=o.val; }
+  else { c=document.createElement('input'); c.type='color'; c.value=o.val; }
+  l.append(c); return l;
+}
+
+const NEWEST = [
+  'All your settings now live right here, under the gear',
+  'Drag your route stops and herb patches into the order you like',
+  'Got a Farming Guild contract? Turn on the contract setting and the Guild patch plants what it asks for',
+  'Pick whether herbs get compost before or after you plant them',
+  'Saplings in your inventory get a coloured outline, so you can tell a yew from a papaya at a glance',
+  'Each tree run now shows what it earned and what it cost: produce, saplings and gardener payments',
+  "A tree only ticks off once you've planted and paid it, and herb seed costs are counted properly",
+  'Hespori and hardwood timers get more accurate after a few runs',
+];
+function render(){
+  body.innerHTML='';
+  const fb=document.createElement('div'); fb.className='feat';
+  fb.innerHTML='<b>Newest features</b>'+NEWEST.map(t=>'<div>• '+t+'</div>').join('');
+  window._fb=fb;
+  sections.forEach(sec=>{
+    const h=document.createElement('button'); h.className='hd'; h.setAttribute('aria-expanded', sec.open);
+    h.innerHTML='<span>'+sec.name+'</span><span>'+(sec.open?'▾':'▸')+'</span>';
+    const box=document.createElement('div'); box.hidden=!sec.open;
+    if(sec.custom) box.append(sec.custom()); else sec.items.forEach(o=>box.append(row(o)));
+    enableDrag(box);
+    h.onclick=()=>{ sec.open=!sec.open; h.setAttribute('aria-expanded',sec.open); box.hidden=!sec.open; h.lastChild.textContent=sec.open?'▾':'▸'; };
+    body.append(h, box);
+  });
+  body.append(fb);
+}
+
+// Drag by the ⠿ handle: only items in the same list can swap places.
+function enableDrag(root){
+  let dragged=null;
+  root.querySelectorAll('.grab').forEach(h=>{
+    const item=h.closest('.grp, .prow');
+    h.addEventListener('mousedown',()=>{ item.draggable=true; });
+    h.addEventListener('mouseup',()=>{ item.draggable=false; });
+    item.addEventListener('dragstart',e=>{ dragged=item; item.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; e.stopPropagation(); e.dataTransfer.setData('text/plain','x'); });
+    item.addEventListener('dragend',()=>{ item.draggable=false; item.classList.remove('dragging'); root.querySelectorAll('.over').forEach(x=>x.classList.remove('over')); dragged=null; });
+    item.addEventListener('dragover',e=>{ if(dragged&&dragged!==item&&dragged.parentNode===item.parentNode){ e.preventDefault(); e.stopPropagation(); root.querySelectorAll('.over').forEach(x=>x.classList.remove('over')); item.classList.add('over'); } });
+    item.addEventListener('drop',e=>{ if(dragged&&dragged!==item&&dragged.parentNode===item.parentNode){ e.preventDefault(); e.stopPropagation(); item.parentNode.insertBefore(dragged,item); item.classList.remove('over'); } });
+  });
+}
+render();
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected', x===b));
+  if(b.dataset.t==='Settings'){ render(); }
+  else { body.innerHTML='<div class="hint">'+b.dataset.t+' tab: unchanged, except the XP tab no longer has the route editor and herb travel. Click Settings to go back.</div>'; }
+});
+</script>
+</body>
+</html>

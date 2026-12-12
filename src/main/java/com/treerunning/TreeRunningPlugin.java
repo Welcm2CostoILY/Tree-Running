@@ -13,6 +13,7 @@ import com.treerunning.core.InventoryFit;
 import com.treerunning.core.PlanSettings;
 import com.treerunning.core.Route;
 import com.treerunning.core.RouteItem;
+import com.treerunning.core.HerbOrder;
 import com.treerunning.core.RouteOrder;
 import com.treerunning.core.RunNeeds;
 import com.treerunning.core.RunPlanner;
@@ -199,6 +200,7 @@ public class TreeRunningPlugin extends Plugin
 	private RunState state = new RunState();
 	private volatile List<BankStop> bankStops = Collections.emptyList();
 	private volatile RouteOrder routeOrder = RouteOrder.defaults();
+	private volatile HerbOrder herbOrder = HerbOrder.defaults();
 	private volatile Map<RouteStep, String> travelNotes = Collections.emptyMap();
 	private volatile Map<HerbLocation, String> herbTravelNotes = Collections.emptyMap();
 	private String lastMatch;
@@ -303,13 +305,18 @@ public class TreeRunningPlugin extends Plugin
 		debug.setEnabled(config.debugLog());
 		loadBankStops();
 		loadRouteOrder();
+		loadHerbOrder();
 		loadTravelNotes();
 		// Bank items can be placeholders or other forms of an item, so compare canonical IDs.
 		tagManager.registerTag(TREE_TAG, id -> id >= 0 && (treeTagItems.contains(id) || treeTagItems.contains(itemManager.canonicalize(id))));
 		tagManager.registerTag(HERB_TAG, id -> id >= 0 && (herbTagItems.contains(id) || herbTagItems.contains(itemManager.canonicalize(id))));
 
 		panel = new TreeRunningPanel(this);
-		SwingUtilities.invokeLater(panel::loadRouteEditor);
+		SwingUtilities.invokeLater(() ->
+		{
+			panel.buildSettings(this::readSetting, this::setSetting);
+			panel.loadRouteEditor();
+		});
 		navButton = NavigationButton.builder()
 			.tooltip("Tree Running")
 			.icon(ImageUtil.loadImageResource(TreeRunningPlugin.class, "panel_icon.png"))
@@ -469,6 +476,9 @@ public class TreeRunningPlugin extends Plugin
 			case "stopOrder":
 			case "patchOrder":
 				loadRouteOrder();
+				break;
+			case "herbOrder":
+				loadHerbOrder();
 				break;
 			case "travelText":
 				loadTravelNotes();
@@ -1913,6 +1923,19 @@ public class TreeRunningPlugin extends Plugin
 
 	// ------------------------------------------------------------------ settings
 
+	/** The current value of a setting (with its default), for the Settings tab. */
+	private Object readSetting(java.lang.reflect.Method item)
+	{
+		try
+		{
+			return item.invoke(config);
+		}
+		catch (ReflectiveOperationException e)
+		{
+			return null;
+		}
+	}
+
 	void setSetting(String key, Object value)
 	{
 		configManager.setConfiguration(TreeRunningConfig.GROUP, key, value);
@@ -1977,6 +2000,17 @@ public class TreeRunningPlugin extends Plugin
 	RouteOrder getRouteOrder()
 	{
 		return routeOrder;
+	}
+
+	HerbOrder getHerbOrder()
+	{
+		return herbOrder;
+	}
+
+	void saveHerbOrder(HerbOrder order)
+	{
+		herbOrder = order;
+		setSetting("herbOrder", gson.toJson(order.names()));
 	}
 
 	void saveRouteOrder(RouteOrder order)
@@ -2078,6 +2112,21 @@ public class TreeRunningPlugin extends Plugin
 		}
 	}
 
+	private void loadHerbOrder()
+	{
+		try
+		{
+			herbOrder = HerbOrder.fromNames(gson.fromJson(config.herbOrder(), new TypeToken<List<String>>()
+			{
+			}.getType()));
+		}
+		catch (JsonParseException e)
+		{
+			log.warn("Couldn't read saved herb order", e);
+			herbOrder = HerbOrder.defaults();
+		}
+	}
+
 	private void loadTravelNotes()
 	{
 		Map<RouteStep, String> notes = new EnumMap<>(RouteStep.class);
@@ -2175,7 +2224,7 @@ public class TreeRunningPlugin extends Plugin
 		double items = (config.magicSecateurs() ? 0.10 : 0) + (config.farmingCape() ? 0.05 : 0);
 		return new HerbSettings(herbs, enabled, allotments, config.allotmentCrop(), config.payForAllotments(), config.compost(),
 			level, items, config.kandarinDiary().bonus(), config.kourendHard(), !config.ironmanSeeds(),
-			config.compostOrder() == TreeRunningConfig.CompostOrder.BEFORE_PLANTING);
+			config.compostOrder() == TreeRunningConfig.CompostOrder.BEFORE_PLANTING, herbOrder.getLocations());
 	}
 
 	private int goalXp()
@@ -2432,7 +2481,7 @@ public class TreeRunningPlugin extends Plugin
 		{
 			state.herbNotifiedFor = allReady;
 			saveState();
-			notifier.notify("Your herb patches should be grown.");
+			notifier.notify("Your herb patches should be ready to pick.");
 		}
 	}
 

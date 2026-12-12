@@ -25,12 +25,12 @@ public final class HerbPlanner
 
 	/**
 	 * @param seen what each patch looked like when last seen, by task key
-	 * @return every enabled herb patch (and allotment, where turned on), in location order
+	 * @return every enabled herb patch (and allotment, where turned on), in the order you visit them
 	 */
 	public static List<HerbTask> buildTasks(HerbSettings settings, Map<String, SeenPatch> seen, long now)
 	{
 		List<HerbTask> tasks = new ArrayList<>();
-		for (HerbLocation location : HerbLocation.values())
+		for (HerbLocation location : settings.order)
 		{
 			if (!settings.enabled.contains(location))
 			{

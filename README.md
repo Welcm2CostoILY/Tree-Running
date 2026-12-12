@@ -8,9 +8,9 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 
 ## First-time setup
 
-1. Open RuneLite's settings (the wrench), then **Tree Running**. Pick your goal and the crops you plant, untick tree patches you can't use, turn on your herb patches and pick a herb for each, and set your compost and diary bonuses.
+1. Open the tree icon, then the **gear tab** (Settings). Pick your goal and the crops you plant, untick tree patches you can't use, turn on your herb patches and pick a herb for each, and set your compost and diary bonuses.
 2. **Open your bank and the Farming Guild seed vault once.** That's how the plugin learns what you have. Each updates every time you open it.
-3. Open the tree icon and check your route in the **Route editor** at the bottom of the XP tab. Add bank stops where you restock. The travel notes assume a maxed house (jewellery box, portal nexus, spirit trees); type your own where yours differ.
+3. Check your route in the **Route editor** and **Herb run route** sections of the Settings tab. Drag a stop or patch by its grip (or use the arrows) to reorder it, and add bank stops where you restock. The travel notes assume a maxed house (jewellery box, portal nexus, spirit trees); type your own where yours differ.
 4. Do your run. Patches tick themselves as you go. Press **Finish run** at the end.
 
 ## XP tab
@@ -22,19 +22,19 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 - **Profit**: lifetime and last-run profit for tree and herb runs. Harvests are valued at live prices, minus seeds, compost and payments. Tree runs count fruit and bark picked against each sapling's seed and the payments you made.
 - **Tree run history**: XP, patches and time for each run, with your best time marked. Delete a run with its ✕.
 
-<img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/route.png" width="242" alt="Route editor">
-
-- **Route editor**: move stops and the patches inside them with the arrows, edit the travel note under each stop, and add bank stops before or after any stop. Herb patch travel notes are editable at the bottom.
 
 ## Trees tab
 
 <img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/trees.png" width="242" alt="Trees tab">
 
-- **Checklist** in route order, with your bank stops and travel notes. Checking a tree's health or planting it ticks that patch, in any order. Raking weeds doesn't. Opening your bank ticks the next bank stop.
+- **Checklist** in route order, with your bank stops and travel notes. A patch ticks once it has been health checked (if it needed it), cleared, planted and paid, in any order. Raking weeds doesn't. Opening your bank ticks the next bank stop.
 - **Patch state**: each patch shows what it looked like when you last saw it: grown, check health, diseased, dead or a stump. A patch seen growing isn't due until it can have finished.
 - **Payments**: when a gardener says "Leave it with me", that patch is marked paid (the Falador elite diary's free protection counts too). A planted patch that isn't paid is shown in orange and its gardener is outlined in game.
 - **This run needs**: saplings, payments and tools for the patches left, against your inventory. An inventory-space warning tells you where to add a bank stop if the run won't fit in 28 slots.
 - **Filter bank to this run**: shows only what the run needs when you open your bank.
+- **Profit: this run**: produce (fruit, logs and bark) against the saplings you planted, by type, and the gardener payments, so a missing patch or payment shows up.
+
+<img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/tree-profit.png" width="242" alt="Tree run profit">
 
 ## Herbs tab
 
@@ -60,20 +60,32 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 ## In game
 
 - **Overlay**: the current stop with its patches, unpaid gardeners and herbs on the way.
-- **Patch outlines**: due patches are outlined (the next tree patch in bright green), and gardeners you haven't paid are outlined in orange. An optional hint arrow points at the next patch.
+- **Patch outlines**: due patches are outlined (each kind of tree patch in its own colour, the next one brighter), and gardeners you haven't paid are outlined in orange. An optional hint arrow points at the next patch.
 - **Bank filter**: turn it on in the Trees or Herbs tab, or right-click the bank's **Show worn items** button.
 - **Notification** when all your herb patches should be grown.
 
-## Settings
+## Settings tab (the gear)
 
-All settings are in RuneLite's settings (the wrench, then **Tree Running**):
+<img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/settings.png" width="242" alt="Settings tab">
+
+All settings are in the gear tab of the side panel. RuneLite's own settings page for the plugin only says where they went. The **Newest features** box at the bottom lists what the latest update added.
 
 - **Goal**: a level or an XP total, tree and herb runs per day, and how many recent runs your average uses.
-- **Tree crops** and **Tree patches**: the tree, fruit tree and hardwood you plant, and each patch on or off (26, including an optional crystal tree).
-- **Herb runs**: compost, magic secateurs, Farming cape, Kandarin and Kourend diary bonuses, the allotment crop, paying to protect allotments, a notification when herbs are grown, herbs on the way (grown herb patches at Farming Guild, Catherby and Falador added to those tree-run stops, off by default), and **Don't count seed costs (ironman)** for accounts that get their seeds from drops and seed packs.
+- **Tree crops** and **Tree patches**: the tree, fruit tree and hardwood you plant, and each patch on or off (26, including an optional crystal tree). An optional **Farming contract** setting makes the Farming Guild patch plant whatever your current Guild contract asks for.
+- **Herb runs**: compost and whether it goes before or after planting, magic secateurs, Farming cape, Kandarin and Kourend diary bonuses, the allotment crop, paying to protect allotments, a notification when herbs are grown, herbs on the way (grown herb patches at Farming Guild, Catherby and Falador added to those tree-run stops, off by default), and **Ignore seed costs (ironman)** for accounts that get their seeds from drops and seed packs.
 - **Herb patches**: each patch on or off, its herb, and its allotments.
-- **Overlay and highlights**: the checklist overlay (always or only during a run), patch and gardener outlines, and the hint arrow.
+- **Overlay and highlights**: the checklist overlay (always or only during a run), patch and gardener outlines, the hint arrow, and outlines on the saplings in your inventory.
+- **Sapling and patch colours**: the colour for each kind of patch, used for its saplings and its patch outline.
+- **Route editor**: drag stops and the patches inside them by their grip (or use the arrows), edit the travel note under each stop, and add bank stops before or after any stop.
+
+  <img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/route.png" width="242" alt="Route editor">
+
+- **Herb run route**: the same for herb patches: drag them into the order you visit them and edit each one's travel note.
+
+  <img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/herb-route.png" width="242" alt="Herb run route">
+
 - **Debug**: the debug log.
+- **How it works**: a short guide to ticking, Finish run, profit, supplies, prices, disease-free patches and ready times.
 
 ## How runs are counted
 
@@ -84,7 +96,7 @@ All settings are in RuneLite's settings (the wrench, then **Tree Running**):
 
 ## Something not ticking?
 
-Turn on **Debug log** in the plugin's settings and do a few runs. It writes Farming XP drops, patch changes and every tick decision to RuneLite's own log, `.runelite/logs/client.log`, on lines starting with `[Tree Running]`. Open an issue on this repository with that file and a note of which patches it missed.
+Turn on **Debug log** in the Settings tab and do a few runs. It writes Farming XP drops, patch changes and every tick decision to RuneLite's own log, `.runelite/logs/client.log`, on lines starting with `[Tree Running]`. Open an issue on this repository with that file and a note of which patches it missed.
 
 ## Data sources
 

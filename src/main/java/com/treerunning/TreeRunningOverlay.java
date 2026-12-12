@@ -65,7 +65,7 @@ class TreeRunningOverlay extends OverlayPanel
 		RouteItem next = d.nextItem();
 		if (next == null)
 		{
-			panelComponent.getChildren().add(LineComponent.builder().left(d.runActive ? "All done. Press Finish run." : "All due patches done.").leftColor(DONE).build());
+			panelComponent.getChildren().add(LineComponent.builder().left(d.runActive ? "All done. Press Finish run." : "All your patches are done.").leftColor(DONE).build());
 			return super.render(graphics);
 		}
 
@@ -118,7 +118,7 @@ class TreeRunningOverlay extends OverlayPanel
 			if (d.unpaid.contains(task.getKey()))
 			{
 				panelComponent.getChildren().add(LineComponent.builder()
-					.left("Not paid: " + TreeRunningPanel.patchLabel(task) + ", " + task.getStep().getDisplayName())
+					.left("Still to pay: " + TreeRunningPanel.patchLabel(task) + ", " + task.getStep().getDisplayName())
 					.leftColor(PAY)
 					.build());
 			}

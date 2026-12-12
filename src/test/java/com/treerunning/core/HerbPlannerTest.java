@@ -51,6 +51,20 @@ public class HerbPlannerTest
 	}
 
 	@Test
+	public void tasksFollowTheSavedHerbOrder()
+	{
+		Map<HerbLocation, HerbType> herbs = new EnumMap<>(HerbLocation.class);
+		java.util.List<HerbLocation> order = HerbOrder.defaults().move(HerbLocation.TROLL_STRONGHOLD, -9).getLocations();
+		HerbSettings s = new HerbSettings(herbs, EnumSet.of(HerbLocation.FALADOR, HerbLocation.TROLL_STRONGHOLD, HerbLocation.CATHERBY),
+			EnumSet.noneOf(HerbLocation.class), AllotmentType.SNAPE_GRASS, false, Compost.ULTRACOMPOST, 90, 0.10, 0.10, false, true,
+			false, order);
+		List<HerbTask> tasks = HerbPlanner.buildTasks(s, new HashMap<>(), NOW);
+		assertEquals(HerbLocation.TROLL_STRONGHOLD, tasks.get(0).getLocation());
+		assertEquals(HerbLocation.CATHERBY, tasks.get(1).getLocation());
+		assertEquals(HerbLocation.FALADOR, tasks.get(2).getLocation());
+	}
+
+	@Test
 	public void compostCanComeBeforePlanting()
 	{
 		Map<HerbLocation, HerbType> herbs = new EnumMap<>(HerbLocation.class);

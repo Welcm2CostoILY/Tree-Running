@@ -7,7 +7,7 @@ A RuneLite plugin for daily OSRS Farming tree runs toward a goal, such as 99 Far
 - Java 11+, Gradle. Built against RuneLite `latest.release`, currently 1.13.4, with Lombok.
 - `./gradlew build`: compiles and runs the unit tests in `src/test/java/.../core` and `.../data`, plus `RunStateTest`.
 - `./gradlew runClient`: starts RuneLite with the plugin loaded in developer mode. Use this, not the test `main`, from IntelliJ.
-- `./gradlew panelSnapshot`: renders the side-panel tabs to `build/snapshots/tab-N.png` with sample data, no client needed. Use it to check UI changes visually.
+- `./gradlew panelSnapshot`: renders the side-panel tabs to `build/snapshots/tab-N.png` with sample data, no client needed. Use it to check UI changes visually. `-DsnapshotScale=2` for README-quality images; `-DopenAllSettings=true` opens every Settings section. The snapshot uses Java's default look, not RuneLite's, so controls look lighter than in game.
 - `./gradlew exportPreviewData`: regenerates data for `preview/tree-running-preview.html`. That file is a clickable JS mock of the panel.
 
 ## Layout
@@ -32,10 +32,13 @@ A RuneLite plugin for daily OSRS Farming tree runs toward a goal, such as 99 Far
   - `SeenPatch`: last seen state of a patch; `RunPlanner.applySeen` uses it for tree due/not due.
   - `PatchMatcher`: old sapling-removal fallback. No longer used by the plugin (plantings are read from the patch varbit); kept with its tests.
   - `TickClock`: farming growth ticks fall at fixed moments shared by every crop with the same minutes-per-stage (640 for hardwood, redwood, Hespori), so Hespori is ready 22-32 h after planting. It learns the offset from sightings of a patch at two stages and gives an earliest/latest ready time; `SeenPatch.readyRange`/`RunPlanner.applySeen` use it. Offsets are saved in `RunState.tickOffsets`.
+  - `HerbOrder`: the order of the herb patches (like `RouteOrder`); `HerbSettings.order` feeds `HerbPlanner.buildTasks`.
   - `RunRecord`, `BankStop`.
 - Top level:
   - `TreeRunningPlugin`: events, run state and settings persistence.
-  - `TreeRunningPanel`: Swing UI with XP, Trees, Herbs and Supplies tabs. Settings are in RuneLite's config panel (sections in `TreeRunningConfig`); only the route editor (bank stops, stop/patch order, travel notes) stays in the XP tab.
+  - `TreeRunningPanel`: Swing UI with XP, Trees, Herbs and Supplies tabs, plus a gear tab (Settings).
+  - `SettingsTab`: the gear tab. Builds its controls by reflection from the `@ConfigItem` methods of `TreeRunningConfig` (boolean = checkbox, enum = list, int with `@Range` = spinner, `Color` = picker), in RuneLite's order (position, then name), under the sections listed in its `SECTIONS` (titles, open state). The route editor and herb route boxes, which `TreeRunningPanel` fills, are slotted in. Also holds the "Newest features" list (`NEWEST`: edit it each release) and the gear icon. A new setting appears in the tab when you add the `@ConfigItem`; give it a `section` key from `TreeRunningConfig` and `hidden = true`.
+  - `DragHandle`: the grip you drag to reorder a route stop, patch or herb patch (tested in `DragHandleTest`).
   - `TrackedPatch`: every tree/herb/allotment patch with its key, varbit and gardener. Patches are read once per game tick at the player's position (not on VarbitChanged, which can arrive before a teleport moves you).
   - Bank filter: `@PluginDependency(BankTagsPlugin.class)`, `TagManager.registerTag` for two hidden tags, opened with `BankTagsService.openBankTag` on WidgetLoaded(BANKMAIN) via invokeLater and from the "Show worn items" menu.
   - `TreeRunningOverlay`: the checklist overlay.
@@ -50,7 +53,8 @@ A RuneLite plugin for daily OSRS Farming tree runs toward a goal, such as 99 Far
 - A patch is identified by varbit **and** region, because varbits are reused, e.g. 4771.
 - Ticking only marks a patch done. Growth timers (`plantedAt`) and run XP are committed in `endRun()` when the user presses Finish run, or by the 12-hour stale auto-finish. Don't set `plantedAt` on tick, or the checkbox can't be unticked. Every planted patch gets a `plantedAt` (the planting time from `state.treePlanted`, not the tick time), so short crops (calquat 21 h, fruit trees 16 h) aren't shown as due before they can have grown.
 - `PatchMatcher` must not fall back to route order when the player's region has a patch of that type that's already done.
-- Settings saved as JSON strings in hidden config keys: `bankStops`, `stopOrder`, `patchOrder`, `travelText` (tree stops by `RouteStep` name, herb patches as `HERB_<HerbLocation>`); `bankFilter` is a hidden enum.
+- **All config items are `hidden = true`**: RuneLite's menu shows only `settingsMoved` (a note pointing to the gear tab). Don't add `@ConfigSection` to the config interface: RuneLite shows the empty section headers. The Settings tab writes through `plugin.setSetting` (`ConfigManager.setConfiguration`), so saved keys are unchanged from earlier versions. Some settings hide others in the tab (goal XP only for an XP goal, goal level only for a level goal).
+- Route settings saved as JSON strings in hidden config keys: `bankStops`, `stopOrder`, `patchOrder`, `herbOrder` (`HerbOrder`: list of `HerbLocation` names; the herb tasks follow it), `travelText` (tree stops by `RouteStep` name, herb patches as `HERB_<HerbLocation>`); `bankFilter` is a hidden enum.
 - A grown herb or allotment patch steps through three states as it's picked, so a GROWN → GROWN change with XP is a pick. Changes in the first 2 ticks after arriving in an area are the area's varbits catching up, not actions.
 - Our own `state` saves fire ConfigChanged; `onConfigChanged` ignores that key.
 - Farming XP: the first StatChanged after login only sets the baseline (`lastXp` is -1 until then), and jumps over `MAX_ACTION_XP` are ignored; one XP drop never counts more than `MAX_PICKS_PER_DROP` herbs. `RunState.fillDefaults` drops history entries beyond what any real run reaches (from the old login bug).
@@ -58,7 +62,7 @@ A RuneLite plugin for daily OSRS Farming tree runs toward a goal, such as 99 Far
 - A tree is ticked by `completeTreeIfReady` only once it is planted (EMPTY → GROWING stage 0, which implies it was cleared), health checked if it arrived in CHECK_HEALTH (`state.treeNeedsCheck`, set on arrival, cleared when it leaves CHECK_HEALTH), and paid if the crop has a payment (Hespori and crystal don't). Steps are read from the patch varbit in `onPatchChanged`, not from XP drops; raking (weeds → weeds) does nothing. The run starts at the first check, clear or plant (`startIfNeeded`) so its start XP and time are right.
 - Planting a herb or allotment gives no XP drop, so `onPatchChanged` records herb plantings (PLANT/HARVEST/CLEAR/CURE steps, seed cost) from the varbit change alone.
 - Tree profit: seed cost comes from `state.treeSaplings` (what was actually planted, priced as its seed), payments from `state.treePayments` (not for Falador's free diary payment), value from inventory gains of every crop's harvest item (`CropType.getHarvestItem`: fruit, bark or logs). The gardener's 200 gp chop fee has no game message and isn't tracked.
-- The Farming Guild contract (setting "Farming contract overrides Guild patches", off by default) replaces the crop at the Guild patch of the contract's type via `PlanSettings` overrides, and the Guild herb patch's herb; `RunTask.isContract()` marks it. A finished contract (`FARMGUILD_CONTRACT_COMPLETE`) doesn't count.
+- The Farming Guild contract (setting "Follow my Farming Guild contract", off by default) replaces the crop at the Guild patch of the contract's type via `PlanSettings` overrides, and the Guild herb patch's herb; `RunTask.isContract()` marks it. A finished contract (`FARMGUILD_CONTRACT_COMPLETE`) doesn't count.
 - Prices come from `itemManager.getItemPriceWithSource(id, true)`, the Wiki live price.
 - Owner preference: for UI changes, show a clickable preview (update `preview/`) before changing the plugin.
 
@@ -75,7 +79,7 @@ Plugin Hub PR #19586, the first version, is merged. Each update is a **new** PR 
 
 ## Open work
 
-- Check in game: tree ticking after planting and paying, herb seed cost, the Hespori and hardwood "Ready in" times (they tighten over a few runs as the tick clock learns), the sapling outlines and the contract override. None of this was tried in a live client yet.
+- Check in game: the Settings tab (gear; five tabs on one row; changes apply at once; a saved setting from before the update is still there), RuneLite's menu showing only the "Settings have moved" note, and dragging stops, patches and herb patches by their grip. Also: tree ticking after planting and paying, herb seed cost, the Hespori and hardwood "Ready in" times (they tighten over a few runs as the tick clock learns), the sapling outlines and the contract override. None of this was tried in a live client yet.
 - Fix tracking against the owner's debug logs (`[Tree Running]` lines in `.runelite/logs/client.log`) from real runs.
 - Herb seeds aren't in the Supplies tab yet.
 - Herb XP from a patch visited on a tree run (herbs on the way) is counted in both runs' XP.

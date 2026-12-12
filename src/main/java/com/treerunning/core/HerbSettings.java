@@ -29,6 +29,8 @@ public final class HerbSettings
 	public final boolean countSeeds;
 	/** True to compost a patch before planting it; false (the default) to compost after planting. */
 	public final boolean compostFirst;
+	/** The order the patches are visited in. */
+	public final java.util.List<HerbLocation> order;
 
 	public HerbSettings(Map<HerbLocation, HerbType> herbs, Set<HerbLocation> enabled, Set<HerbLocation> allotments,
 		AllotmentType allotmentCrop, boolean payForAllotments, Compost compost, int farmingLevel, double itemBonus,
@@ -42,6 +44,15 @@ public final class HerbSettings
 		AllotmentType allotmentCrop, boolean payForAllotments, Compost compost, int farmingLevel, double itemBonus,
 		double kandarinBonus, boolean kourendHard, boolean countSeeds, boolean compostFirst)
 	{
+		this(herbs, enabled, allotments, allotmentCrop, payForAllotments, compost, farmingLevel, itemBonus, kandarinBonus,
+			kourendHard, countSeeds, compostFirst, HerbOrder.defaults().getLocations());
+	}
+
+	public HerbSettings(Map<HerbLocation, HerbType> herbs, Set<HerbLocation> enabled, Set<HerbLocation> allotments,
+		AllotmentType allotmentCrop, boolean payForAllotments, Compost compost, int farmingLevel, double itemBonus,
+		double kandarinBonus, boolean kourendHard, boolean countSeeds, boolean compostFirst, java.util.List<HerbLocation> order)
+	{
+		this.order = Collections.unmodifiableList(new java.util.ArrayList<>(order));
 		this.compostFirst = compostFirst;
 		this.herbs = Collections.unmodifiableMap(new EnumMap<>(herbs.isEmpty() ? new EnumMap<>(HerbLocation.class) : herbs));
 		this.enabled = Collections.unmodifiableSet(enabled.isEmpty() ? EnumSet.noneOf(HerbLocation.class) : EnumSet.copyOf(enabled));

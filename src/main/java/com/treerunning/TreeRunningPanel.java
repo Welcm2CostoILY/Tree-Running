@@ -3,6 +3,7 @@ package com.treerunning;
 import com.treerunning.core.BankStop;
 import com.treerunning.core.HerbPlanner;
 import com.treerunning.core.HerbTask;
+import com.treerunning.core.HerbOrder;
 import com.treerunning.core.RouteItem;
 import com.treerunning.core.RouteOrder;
 import com.treerunning.core.RunNeeds;
@@ -61,7 +62,7 @@ import net.runelite.client.ui.PluginPanel;
 
 /**
  * Side panel with four tabs: XP (progress, profit, history and the route editor), Trees,
- * Herbs and Supplies. Settings are in RuneLite's own configuration panel.
+ * Herbs and Supplies. The gear tab holds the settings and the route editor.
  */
 class TreeRunningPanel extends PluginPanel
 {
@@ -95,7 +96,10 @@ class TreeRunningPanel extends PluginPanel
 
 	private final TreeRunningPlugin plugin;
 	private final JPanel statsPanel = column();
-	private final JPanel settingsPanel = column();
+	/** The Settings tab, and the boxes inside it that this class fills: route editor and herb travel notes. */
+	private final JPanel settingsTab = column();
+	private final JPanel routeBox = column();
+	private final JPanel travelBox = column();
 	private final JPanel routePanel = column();
 	private final JPanel runTab = column();
 	private final JPanel herbTab = column();
@@ -109,6 +113,9 @@ class TreeRunningPanel extends PluginPanel
 	private RouteOrder routeOrder = RouteOrder.defaults();
 	private Map<RouteStep, String> travelNotes = new EnumMap<>(RouteStep.class);
 	private Map<HerbLocation, String> herbTravelNotes = new EnumMap<>(HerbLocation.class);
+	private HerbOrder herbOrder = HerbOrder.defaults();
+	private Predicate<HerbLocation> herbEnabled = location -> true;
+	private final JPanel herbPanel = column();
 	private final Timer travelSaveTimer;
 
 	TreeRunningPanel(TreeRunningPlugin plugin)
@@ -125,13 +132,18 @@ class TreeRunningPanel extends PluginPanel
 
 		JPanel xpTab = column();
 		xpTab.add(statsPanel);
-		xpTab.add(settingsPanel);
 
 		JTabbedPane tabs = new JTabbedPane();
+		// Five tabs must stay on one row in the 242 px side panel: tighter tabs (FlatLaf), scrolling if still too wide.
+		tabs.putClientProperty("JTabbedPane.tabInsets", new java.awt.Insets(3, 7, 3, 7));
+		tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+		tabs.setFont(FontManager.getRunescapeSmallFont());
 		tabs.addTab("XP", scroll(xpTab));
 		tabs.addTab("Trees", scroll(runTab));
 		tabs.addTab("Herbs", scroll(herbTab));
 		tabs.addTab("Supplies", scroll(suppliesTab));
+		// The settings tab is a gear, so it's narrower than the four named tabs.
+		tabs.addTab(null, new SettingsTab.GearIcon(ColorScheme.LIGHT_GRAY_COLOR), scroll(settingsTab), "Settings");
 		add(tabs, BorderLayout.CENTER);
 
 		update(PanelData.EMPTY);
@@ -162,7 +174,7 @@ class TreeRunningPanel extends PluginPanel
 		statsPanel.removeAll();
 		if (!d.loggedIn)
 		{
-			statsPanel.add(text("Log in to see your Farming progress.", MUTED));
+			statsPanel.add(text("Log in and your Farming progress will show up here.", MUTED));
 			return;
 		}
 
@@ -188,7 +200,7 @@ class TreeRunningPanel extends PluginPanel
 
 		if (d.xpRemaining() == 0)
 		{
-			statsPanel.add(text("Goal reached." + (d.level >= 99 ? " Enjoy the cape!" : ""), GOOD));
+			statsPanel.add(text("You've reached your goal!" + (d.level >= 99 ? " Enjoy the cape!" : ""), GOOD));
 		}
 		else if (d.herbRunsPerDay > 0 && d.daysLeft() > 0)
 		{
@@ -214,7 +226,7 @@ class TreeRunningPanel extends PluginPanel
 		}
 		else
 		{
-			statsPanel.add(text("Your current plan can't reach this goal. Check your crops and patches in the settings.", BAD));
+			statsPanel.add(text("Your goal is out of reach with these crops and patches. Have a look at the gear tab to change them.", BAD));
 		}
 
 		statsPanel.add(Box.createVerticalStrut(6));
@@ -235,8 +247,6 @@ class TreeRunningPanel extends PluginPanel
 		statsPanel.add(gpRow("  Tree runs", d.lifetimeTreeProfit));
 		statsPanel.add(d.lastHerbRun != null ? gpRow("Last herb run", d.lastHerbRun.profit()) : row("Last herb run", "–"));
 		statsPanel.add(d.lastTreeRun != null ? gpRow("Last tree run", d.lastTreeRun.profit()) : row("Last tree run", "–"));
-		statsPanel.add(text("Harvests at live prices, minus seeds, compost and payments. Tree runs count fruit and bark "
-			+ "picked, against each sapling's seed and the payments you made. Runs from before this version aren't counted.", MUTED));
 
 		statsPanel.add(Box.createVerticalStrut(6));
 		statsPanel.add(heading("Tree run history"));
@@ -247,7 +257,7 @@ class TreeRunningPanel extends PluginPanel
 	{
 		if (runs.isEmpty())
 		{
-			panel.add(text("No finished runs yet. Press Finish run at the end of a run to save it here.", MUTED));
+			panel.add(text("No finished runs yet. Press Finish run when you're done and it'll show up here.", MUTED));
 			return;
 		}
 		int shown = 0;
@@ -288,7 +298,7 @@ class TreeRunningPanel extends PluginPanel
 		}
 		if (runs.size() > 30)
 		{
-			panel.add(text((runs.size() - 30) + " older runs not shown.", MUTED));
+			panel.add(text((runs.size() - 30) + " older runs hidden.", MUTED));
 		}
 		JButton clear = button("Clear all history");
 		clear.addActionListener(e -> clearAll.run());
@@ -322,16 +332,34 @@ class TreeRunningPanel extends PluginPanel
 		return outer;
 	}
 
-	// ------------------------------------------------------------------ XP tab: settings note and route editor
+	// ------------------------------------------------------------------ Settings tab
+
+	/**
+	 * Builds the Settings tab from the config. Called once at startup, on the Swing thread, before the
+	 * route editor is loaded into its boxes.
+	 */
+	void buildSettings(java.util.function.Function<java.lang.reflect.Method, Object> reader,
+		java.util.function.BiConsumer<String, Object> writer)
+	{
+		Map<String, JComponent> extras = new java.util.LinkedHashMap<>();
+		extras.put("route", routeBox);
+		extras.put("travel", travelBox);
+		new SettingsTab(reader, writer).populate(settingsTab, extras);
+		settingsTab.revalidate();
+		settingsTab.repaint();
+	}
+
+	// ------------------------------------------------------------------ route editor
 
 	/** Builds the route editor from the saved values. Called once at startup, on the Swing thread. */
 	void loadRouteEditor()
 	{
-		loadRouteEditor(plugin.getBankStops(), plugin.getRouteOrder(), plugin.getTravelNotes(), plugin.getHerbTravelNotes(),
-			plugin::isPatchEnabled, plugin::isHerbEnabled);
+		loadRouteEditor(plugin.getBankStops(), plugin.getRouteOrder(), plugin.getHerbOrder(), plugin.getTravelNotes(),
+			plugin.getHerbTravelNotes(), plugin::isPatchEnabled, plugin::isHerbEnabled);
 	}
 
-	void loadRouteEditor(List<BankStop> stops, RouteOrder order, Map<RouteStep, String> travel, Map<HerbLocation, String> herbTravel,
+	void loadRouteEditor(List<BankStop> stops, RouteOrder order, HerbOrder herbs, Map<RouteStep, String> travel,
+		Map<HerbLocation, String> herbTravel,
 		Predicate<PatchLocation> patchEnabled, Predicate<HerbLocation> herbEnabled)
 	{
 		loading = true;
@@ -339,48 +367,25 @@ class TreeRunningPanel extends PluginPanel
 		{
 			this.patchEnabled = patchEnabled;
 			this.routeOrder = order;
+			this.herbOrder = herbs;
+			this.herbEnabled = herbEnabled;
 			this.travelNotes = new EnumMap<>(RouteStep.class);
 			this.travelNotes.putAll(travel);
 			this.herbTravelNotes = new EnumMap<>(HerbLocation.class);
 			this.herbTravelNotes.putAll(herbTravel);
-			settingsPanel.removeAll();
-			settingsPanel.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createMatteBorder(1, 0, 0, 0, ColorScheme.MEDIUM_GRAY_COLOR), new EmptyBorder(8, 0, 0, 0)));
-			settingsPanel.add(Box.createVerticalStrut(10));
-			settingsPanel.add(heading("Settings have moved"));
-			settingsPanel.add(text("Crops, goal, patches, herbs, overlays and the debug log are now in RuneLite's settings: "
-				+ "click the wrench (Configuration) at the top of the side bar, then Tree Running. The route editor stays here.", WARN));
-			settingsPanel.add(section("Route editor"));
-			settingsPanel.add(text("▲▼ move a stop or a patch. The line under each stop is the travel note shown in the run; "
-				+ "type your own. Add bank stops where you restock. Turn patches on or off in the settings.", MUTED));
+			routeBox.removeAll();
+			travelBox.removeAll();
+			routeBox.add(text("Drag the grip (or use the arrows) to move a stop or a patch. Under each stop is its travel note, "
+				+ "which you can rewrite. Add a bank stop wherever you like to restock. You can turn patches on or off in the "
+				+ "other sections.", MUTED));
 			bankStops = new ArrayList<>(stops);
 			buildRoute();
-			settingsPanel.add(routePanel);
+			routeBox.add(routePanel);
 
-			settingsPanel.add(section("Herb run travel"));
-			settingsPanel.add(text("The travel note shown for each herb patch. Type your own; empty hides it. Herb patches "
-				+ "that are off in the settings are greyed out.", MUTED));
-			for (HerbLocation location : HerbLocation.values())
-			{
-				boolean on = herbEnabled.test(location);
-				JLabel name = small(location.getDisplayName() + (on ? "" : " (off in settings)"), on ? ColorScheme.BRAND_ORANGE : MUTED);
-				name.setBorder(new EmptyBorder(4, 0, 1, 0));
-				name.setAlignmentX(LEFT_ALIGNMENT);
-				settingsPanel.add(name);
-				settingsPanel.add(travelField(location.getTravel(),
-					herbTravelNotes.containsKey(location) ? herbTravelNotes.get(location) : location.getTravel(),
-					text ->
-					{
-						if (text.equals(location.getTravel()))
-						{
-							herbTravelNotes.remove(location);
-						}
-						else
-						{
-							herbTravelNotes.put(location, text);
-						}
-					}));
-			}
+			travelBox.add(text("Drag the grip (or use the arrows) to put your herb patches in the order you visit them. Under each "
+				+ "one is its travel note: rewrite it, or clear it to hide it. Patches you've turned off are greyed out.", MUTED));
+			buildHerbRoute();
+			travelBox.add(herbPanel);
 		}
 		finally
 		{
@@ -395,6 +400,15 @@ class TreeRunningPanel extends PluginPanel
 		routePanel.removeAll();
 		routePanel.setBorder(new EmptyBorder(0, 0, 0, 0));
 		List<RouteStep> stops = routeOrder.getStops();
+		List<RouteStep> shown = new ArrayList<>();
+		for (RouteStep step : stops)
+		{
+			if (!routeOrder.getPatches(step).isEmpty())
+			{
+				shown.add(step);
+			}
+		}
+		List<JComponent> stopBlocks = new ArrayList<>();
 		for (int s = 0; s < stops.size(); s++)
 		{
 			RouteStep step = stops.get(s);
@@ -404,13 +418,15 @@ class TreeRunningPanel extends PluginPanel
 				continue;
 			}
 
+			JPanel block = column();
 			JLabel head = heading(step.getDisplayName());
 			head.setForeground(ColorScheme.BRAND_ORANGE);
-			routePanel.add(Box.createVerticalStrut(6));
-			routePanel.add(withArrows(head, s > 0, s < stops.size() - 1,
+			block.add(Box.createVerticalStrut(6));
+			DragHandle stopGrip = new DragHandle(stopBlocks, places -> moveRoute(movedStop(step, shown, places)));
+			block.add(withArrows(head, s > 0, s < stops.size() - 1,
 				() -> moveRoute(routeOrder.moveStop(step, -1)), () -> moveRoute(routeOrder.moveStop(step, 1)),
-				"stop"));
-			routePanel.add(travelField(step.getTravel(), travelNotes.containsKey(step) ? travelNotes.get(step) : step.getTravel(),
+				"stop", stopGrip));
+			block.add(travelField(step.getTravel(), travelNotes.containsKey(step) ? travelNotes.get(step) : step.getTravel(),
 				text ->
 				{
 					if (text.equals(step.getTravel()))
@@ -423,7 +439,8 @@ class TreeRunningPanel extends PluginPanel
 					}
 				}));
 
-			addBankEditors(step, true);
+			addBankEditors(block, step, true);
+			List<JComponent> patchRows = new ArrayList<>();
 			for (int p = 0; p < locations.size(); p++)
 			{
 				PatchLocation location = locations.get(p);
@@ -435,11 +452,21 @@ class TreeRunningPanel extends PluginPanel
 				{
 					box.setToolTipText("Requires " + location.getRequirement());
 				}
-				routePanel.add(locations.size() < 2 ? box : withArrows(box, p > 0, p < locations.size() - 1,
-					() -> moveRoute(routeOrder.movePatch(location, -1)), () -> moveRoute(routeOrder.movePatch(location, 1)),
-					"patch"));
+				if (locations.size() < 2)
+				{
+					block.add(box);
+				}
+				else
+				{
+					DragHandle grip = new DragHandle(patchRows, places -> moveRoute(movedPatch(location, places)));
+					JComponent row = withArrows(box, p > 0, p < locations.size() - 1,
+						() -> moveRoute(routeOrder.movePatch(location, -1)), () -> moveRoute(routeOrder.movePatch(location, 1)),
+						"patch", grip);
+					patchRows.add(row);
+					block.add(row);
+				}
 			}
-			addBankEditors(step, false);
+			addBankEditors(block, step, false);
 
 			JButton add = button("+ Add bank stop");
 			add.setToolTipText("Add a bank stop at " + step.getDisplayName());
@@ -453,8 +480,82 @@ class TreeRunningPanel extends PluginPanel
 				routePanel.revalidate();
 				routePanel.repaint();
 			});
-			routePanel.add(add);
+			block.add(add);
+			stopBlocks.add(block);
+			routePanel.add(block);
 		}
+	}
+
+	/** The order after a stop was dragged past {@code places} of the stops that are shown (stops with no patches are hidden). */
+	private RouteOrder movedStop(RouteStep step, List<RouteStep> shown, int places)
+	{
+		int from = shown.indexOf(step);
+		RouteStep over = shown.get(Math.max(0, Math.min(shown.size() - 1, from + places)));
+		RouteOrder order = routeOrder;
+		while (order.getStops().indexOf(step) < order.getStops().indexOf(over))
+		{
+			order = order.moveStop(step, 1);
+		}
+		while (order.getStops().indexOf(step) > order.getStops().indexOf(over))
+		{
+			order = order.moveStop(step, -1);
+		}
+		return order;
+	}
+
+	private RouteOrder movedPatch(PatchLocation location, int places)
+	{
+		RouteOrder order = routeOrder;
+		for (int i = 0; i < Math.abs(places); i++)
+		{
+			order = order.movePatch(location, places < 0 ? -1 : 1);
+		}
+		return order;
+	}
+
+	/** The herb patches in the order you visit them, each with its travel note, like the tree route. */
+	private void buildHerbRoute()
+	{
+		herbPanel.removeAll();
+		List<JComponent> blocks = new ArrayList<>();
+		List<HerbLocation> order = herbOrder.getLocations();
+		for (int i = 0; i < order.size(); i++)
+		{
+			HerbLocation location = order.get(i);
+			boolean on = herbEnabled.test(location);
+			JPanel block = column();
+			block.add(Box.createVerticalStrut(6));
+			JLabel name = small(location.getDisplayName() + (on ? "" : " (off in the settings)"),
+				on ? ColorScheme.BRAND_ORANGE : MUTED);
+			name.setFont(FontManager.getRunescapeBoldFont());
+			DragHandle grip = new DragHandle(blocks, places -> moveHerb(herbOrder.move(location, places)));
+			block.add(withArrows(name, i > 0, i < order.size() - 1, () -> moveHerb(herbOrder.move(location, -1)),
+				() -> moveHerb(herbOrder.move(location, 1)), "patch", grip));
+			block.add(travelField(location.getTravel(),
+				herbTravelNotes.containsKey(location) ? herbTravelNotes.get(location) : location.getTravel(),
+				text ->
+				{
+					if (text.equals(location.getTravel()))
+					{
+						herbTravelNotes.remove(location);
+					}
+					else
+					{
+						herbTravelNotes.put(location, text);
+					}
+				}));
+			blocks.add(block);
+			herbPanel.add(block);
+		}
+	}
+
+	private void moveHerb(HerbOrder order)
+	{
+		herbOrder = order;
+		plugin.saveHerbOrder(order);
+		buildHerbRoute();
+		herbPanel.revalidate();
+		herbPanel.repaint();
 	}
 
 	private void moveRoute(RouteOrder order)
@@ -468,12 +569,13 @@ class TreeRunningPanel extends PluginPanel
 
 	/** A row with ▲▼ buttons on the right. */
 	private static JComponent withArrows(JComponent content, boolean canUp, boolean canDown, Runnable up, Runnable down,
-		String what)
+		String what, JComponent grip)
 	{
 		JPanel row = new JPanel(new BorderLayout(2, 0));
 		row.setOpaque(false);
 		content.setAlignmentX(LEFT_ALIGNMENT);
 		row.add(content, BorderLayout.CENTER);
+		row.add(grip, BorderLayout.WEST);
 		JPanel arrows = new JPanel(new GridLayout(1, 2, 1, 0));
 		arrows.setOpaque(false);
 		JButton upButton = tinyButton("▲", "Move this " + what + " up");
@@ -540,13 +642,13 @@ class TreeRunningPanel extends PluginPanel
 		}
 	}
 
-	private void addBankEditors(RouteStep step, boolean before)
+	private void addBankEditors(JPanel into, RouteStep step, boolean before)
 	{
 		for (BankStop stop : bankStops)
 		{
 			if (stop.getRouteStep() == step && stop.before == before)
 			{
-				routePanel.add(bankEditor(stop));
+				into.add(bankEditor(stop));
 			}
 		}
 	}
@@ -655,13 +757,13 @@ class TreeRunningPanel extends PluginPanel
 		runTab.removeAll();
 		if (!d.loggedIn)
 		{
-			runTab.add(text("Log in to see your run.", MUTED));
+			runTab.add(text("Log in to see your run here.", MUTED));
 			return;
 		}
 
 		runTab.add(heading(d.runActive
 			? "Run in progress: " + d.doneCount() + "/" + d.dueCount()
-			: "Ready: " + d.dueCount() + " patches due"));
+			: "Ready: " + d.dueCount() + " patches to do"));
 		if (d.runActive && d.runStartedAt > 0)
 		{
 			runTab.add(text("Started " + Instant.ofEpochMilli(d.runStartedAt).atZone(ZoneId.systemDefault()).format(CLOCK)
@@ -669,8 +771,6 @@ class TreeRunningPanel extends PluginPanel
 		}
 
 		runTab.add(runButtons(() -> plugin.startNewRun(), () -> plugin.finishRun(), d.runActive));
-		runTab.add(text("A patch ticks once it's health checked (if it needed it), cleared, planted and paid. Opening your "
-			+ "bank ticks the next bank stop. Growth timers, run time and profit are saved when you press Finish run.", MUTED));
 		if (d.lastMatch != null)
 		{
 			runTab.add(text("Last ticked: " + d.lastMatch, GOOD));
@@ -692,12 +792,12 @@ class TreeRunningPanel extends PluginPanel
 					names.append(names.length() > 0 ? ", " : "").append(patchLabel(task)).append(" (").append(task.getStep().getDisplayName()).append(")");
 				}
 			}
-			runTab.add(text("Not paid yet: " + names + ". Pay the gardener to protect it; they're outlined in game.", PAY));
+			runTab.add(text("Still to pay: " + names + ". Pay their gardeners to protect them. You'll see them outlined in game.", PAY));
 		}
 		if (d.overflow != null)
 		{
-			runTab.add(text("This run needs about " + d.overflow.getSlots() + " inventory slots between bank stops"
-				+ (d.overflow.getBankBefore() != null ? ". Add a bank stop before " + d.overflow.getBankBefore().getDisplayName() : "")
+			runTab.add(text("This run needs about " + d.overflow.getSlots() + " inventory slots between bank stops, which won't fit"
+				+ (d.overflow.getBankBefore() != null ? ". Try adding a bank stop before " + d.overflow.getBankBefore().getDisplayName() : "")
 				+ ", or wear your teleport items.", BAD));
 		}
 
@@ -757,7 +857,7 @@ class TreeRunningPanel extends PluginPanel
 
 		if (d.tasks.isEmpty())
 		{
-			runTab.add(text("No patches on. Turn some on in the settings (Tree patches).", MUTED));
+			runTab.add(text("No patches turned on yet. Switch some on under Tree patches in the gear tab.", MUTED));
 		}
 		addTreeProfit(d);
 	}
@@ -768,7 +868,7 @@ class TreeRunningPanel extends PluginPanel
 		runTab.add(section("Profit: this run"));
 		if (!d.runActive && d.treeValue == 0 && d.treePlanted == 0)
 		{
-			runTab.add(text("Starts when you check, clear or plant the first patch.", MUTED));
+			runTab.add(text("This starts counting when you check, clear or plant your first patch.", MUTED));
 			return;
 		}
 		runTab.add(gpRow("Produce (fruit, logs, bark)", d.treeValue));
@@ -858,13 +958,13 @@ class TreeRunningPanel extends PluginPanel
 		herbTab.removeAll();
 		if (!d.loggedIn)
 		{
-			herbTab.add(text("Log in to see your herb patches.", MUTED));
+			herbTab.add(text("Log in to see your herb patches here.", MUTED));
 			return;
 		}
 		if (d.herbTasks.isEmpty())
 		{
-			herbTab.add(heading("No herb patches on"));
-			herbTab.add(text("Turn herb patches on in RuneLite's settings: the wrench, then Tree Running, then Herb patches.", MUTED));
+			herbTab.add(heading("No herb patches yet"));
+			herbTab.add(text("No herb patches turned on yet. Switch some on under Herb patches in the gear tab.", MUTED));
 			return;
 		}
 
@@ -905,7 +1005,7 @@ class TreeRunningPanel extends PluginPanel
 			: ready + " of " + herbPatches + " herb patches ready" + (unseen > 0 ? ", " + unseen + " not seen yet" : "")));
 		if (nextName != null)
 		{
-			herbTab.add(text("Next grown: " + nextName + " in " + duration(nextGrown - now) + ". All grown in "
+			herbTab.add(text("Next one's ready: " + nextName + " in " + duration(nextGrown - now) + ". Everything's ready in "
 				+ duration(allGrown - now) + ".", MUTED));
 		}
 		if (d.herbActive && d.herbStartedAt > 0)
@@ -930,8 +1030,6 @@ class TreeRunningPanel extends PluginPanel
 		{
 			herbTab.add(patchCard(d, task, now));
 		}
-		herbTab.add(text("DF is disease-free. Choose each patch's herb in the settings, so your most valuable seeds go in "
-			+ "the DF patches.", MUTED));
 
 		// Checklist
 		herbTab.add(section("Run checklist"));
@@ -1010,7 +1108,7 @@ class TreeRunningPanel extends PluginPanel
 		}
 		else
 		{
-			herbTab.add(text("Starts when you harvest, compost or plant the first patch.", MUTED));
+			herbTab.add(text("This starts counting when you harvest, compost or plant your first patch.", MUTED));
 		}
 
 		// History
@@ -1020,9 +1118,9 @@ class TreeRunningPanel extends PluginPanel
 		// Picker
 		herbTab.add(section("Which herb pays best"));
 		herbTab.add(text(d.countSeeds
-			? "Per patch at live prices: the herbs you'd pick on average, minus the seed and compost, with the bonuses "
-			+ "in your settings. Disease-free patches do a little better."
-			: "Per patch at live prices: the herbs you'd pick on average, minus compost. Seed costs are off (ironman).", MUTED));
+			? "Per patch at today's prices: the herbs you'd pick on average, minus the seed and compost, using the "
+			+ "bonuses you've set. Disease-free patches do a little better."
+			: "Per patch at today's prices: the herbs you'd pick on average, minus compost. Seed costs are switched off (ironman).", MUTED));
 		JPanel grid = supplyGrid();
 		addPickerRow(grid, "Herb", "Value", "Seed", "Profit", "XP", ColorScheme.LIGHT_GRAY_COLOR, ColorScheme.LIGHT_GRAY_COLOR);
 		for (HerbPlanner.Estimate e : d.picker)
@@ -1131,7 +1229,7 @@ class TreeRunningPanel extends PluginPanel
 		box.add(needRow("1", "Spade, seed dibber" + (anyEmpty(d) ? ", rake" : ""), Color.WHITE));
 		if (d.secateursExpected)
 		{
-			box.add(text(d.secateursCarried ? "Magic secateurs: with you (+10% herbs)" : "Magic secateurs aren't with you: about 10% fewer herbs",
+			box.add(text(d.secateursCarried ? "Your magic secateurs are with you (+10% herbs)" : "Your magic secateurs aren't with you, so expect about 10% fewer herbs",
 				d.secateursCarried ? GOOD : BAD));
 		}
 		box.setAlignmentX(LEFT_ALIGNMENT);
@@ -1282,7 +1380,7 @@ class TreeRunningPanel extends PluginPanel
 			BorderFactory.createLineBorder(GOOD), new EmptyBorder(5, 6, 5, 6)));
 		box.add(heading("All " + d.dueCount() + " patches done"));
 		box.add(text("Press Finish run to save " + NUM.format(d.runXpSoFar) + " XP to your history and start the "
-			+ "growth timers. Unticked something by mistake? Tick it again first.", Color.WHITE));
+			+ "growth timers. Unticked something by mistake? Tick it again before you finish.", Color.WHITE));
 		box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height + 4));
 		return box;
 	}
@@ -1295,13 +1393,11 @@ class TreeRunningPanel extends PluginPanel
 		suppliesTab.removeAll();
 		if (!d.loggedIn)
 		{
-			suppliesTab.add(text("Log in to see your supplies.", MUTED));
+			suppliesTab.add(text("Log in to see your supplies here.", MUTED));
 			return;
 		}
 
 		suppliesTab.add(heading(d.runsLeft > 0 ? "Needed for " + d.runsLeft + " runs" : "Supplies"));
-		suppliesTab.add(text("Have counts your bank, the Farming Guild seed vault and your inventory, as of the last time "
-			+ "you opened each. Crop rows count seeds, seedlings and saplings together.", MUTED));
 		suppliesTab.add(row("Bank", seen(d.bankSeenAt)));
 		suppliesTab.add(row("Seed vault", seen(d.vaultSeenAt)));
 		suppliesTab.add(Box.createVerticalStrut(4));
@@ -1331,14 +1427,13 @@ class TreeRunningPanel extends PluginPanel
 		suppliesTab.add(grid);
 
 		suppliesTab.add(Box.createVerticalStrut(6));
-		suppliesTab.add(text(shortItems == 0 ? "You have everything you need." : shortItems + " items short (in red).",
+		suppliesTab.add(text(shortItems == 0 ? "You have everything you need." : shortItems + " items short (shown in red).",
 			shortItems == 0 ? GOOD : BAD));
 		long cost = SupplyCalculator.shortCost(d.supplies);
 		if (cost > 0)
 		{
 			suppliesTab.add(row("Cost to buy what's short", compact(cost) + " gp"));
 		}
-		suppliesTab.add(text("Prices: OSRS Wiki, kept up to date by RuneLite. Hespori seeds can't be traded.", MUTED));
 	}
 
 	private static JPanel supplyGrid()
@@ -1437,7 +1532,7 @@ class TreeRunningPanel extends PluginPanel
 		field.setCaretColor(Color.WHITE);
 	}
 
-	private static JPanel column()
+	static JPanel column()
 	{
 		JPanel panel = new JPanel();
 		panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
@@ -1467,7 +1562,7 @@ class TreeRunningPanel extends PluginPanel
 		return label;
 	}
 
-	private static JLabel heading(String s)
+	static JLabel heading(String s)
 	{
 		JLabel label = new JLabel("<html><body style='width:" + TEXT_WIDTH + "px'>" + escape(s) + "</body></html>");
 		label.setFont(FontManager.getRunescapeBoldFont());
@@ -1486,7 +1581,7 @@ class TreeRunningPanel extends PluginPanel
 		return label;
 	}
 
-	private static JLabel text(String s, Color color)
+	static JLabel text(String s, Color color)
 	{
 		JLabel label = new JLabel("<html><body style='width:" + TEXT_WIDTH + "px'>" + escape(s) + "</body></html>");
 		label.setFont(FontManager.getRunescapeSmallFont());
@@ -1495,7 +1590,7 @@ class TreeRunningPanel extends PluginPanel
 		return label;
 	}
 
-	private static JLabel small(String s, Color color)
+	static JLabel small(String s, Color color)
 	{
 		JLabel label = new JLabel(s);
 		label.setFont(FontManager.getRunescapeSmallFont());
@@ -1529,7 +1624,7 @@ class TreeRunningPanel extends PluginPanel
 		return panel;
 	}
 
-	private static JCheckBox checkBox(String label, boolean selected)
+	static JCheckBox checkBox(String label, boolean selected)
 	{
 		JCheckBox box = new JCheckBox("<html><body style='width:150px'>" + escape(label) + "</body></html>", selected);
 		box.setOpaque(false);

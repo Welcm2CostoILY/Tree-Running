@@ -855,7 +855,8 @@ class TreeRunningPanel extends PluginPanel
 					? (d.paid.contains(key) ? " · paid" : " · not paid") : "";
 				SeenPatch s = d.seen.get(key);
 				boolean bad = s != null && (s.condition == PatchCondition.DISEASED || s.condition == PatchCondition.DEAD);
-				Color colour = bad ? BAD : d.unpaid.contains(key) ? PAY : task.isDue() ? Color.WHITE : null;
+				boolean grown = s != null && s.predict(now) == PatchCondition.GROWN;
+				Color colour = bad ? BAD : d.unpaid.contains(key) ? PAY : grown ? GOOD : task.isDue() ? Color.WHITE : null;
 				// A patch that isn't due keeps a light name, with the "(Ready in ...)" note a step dimmer.
 				box = checkBox(patchLabel(task), note + state + pay, colour != null ? colour : NOT_DUE_NAME,
 					colour != null ? colour : ColorScheme.LIGHT_GRAY_COLOR, d.done.contains(key));
@@ -933,7 +934,7 @@ class TreeRunningPanel extends PluginPanel
 			case GROWING:
 				return "";
 			case GROWN:
-				return s.condition == PatchCondition.GROWING ? " – should be grown" : " – grown";
+				return " – grown";
 			default:
 				return " – " + c.getLabel().toLowerCase();
 		}
@@ -1186,7 +1187,7 @@ class TreeRunningPanel extends PluginPanel
 				color = MUTED;
 				break;
 			default:
-				chip = "Ready";
+				chip = "Grown";
 				color = GOOD;
 				break;
 		}

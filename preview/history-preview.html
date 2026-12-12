@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Running: history on the XP tab</title>
+<style>
+:root { color-scheme: dark; --page:#141414; --line:#3a3a3a; --text:#c8c8c8; --white:#f2f2f2; --muted:#8b8b8b; --orange:#dc8a00; --good:#6cc24a; --bad:#e0584a; --focus:#ffb84d; --font:"Segoe UI",system-ui,sans-serif; }
+* { box-sizing: border-box; }
+body { margin:0; padding:16px; background:var(--page); color:var(--text); font:14px/1.4 var(--font); }
+h1 { font-size:18px; margin:0 0 4px; color:var(--white); }
+.lead { margin:0 0 16px; color:var(--muted); max-width:60ch; }
+.wrap { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+.rl { width:242px; background:#282828; border:1px solid #444; font-size:12px; }
+.cap { color:var(--white); font-weight:600; margin:0 0 6px; }
+.tabs { display:flex; border-bottom:1px solid #444; }
+.tabs span { flex:1; text-align:center; padding:5px 0; font-size:11px; background:#1e1e1e; color:var(--muted); border-right:1px solid #333; }
+.tabs span.on { background:#282828; color:var(--white); box-shadow:inset 0 -2px var(--orange); }
+.tabs span.gear { flex:none; width:30px; }
+.body { padding:8px; }
+h3 { margin:10px 0 4px; font-size:12px; color:var(--orange); font-weight:600; }
+.r { display:flex; justify-content:space-between; padding:1px 0; }
+.r b { color:var(--white); font-weight:400; }
+.h { padding:3px 0; border-bottom:1px solid #333; }
+.h .t { display:flex; justify-content:space-between; }
+.h .t i { color:var(--muted); font-style:normal; }
+.h .s { text-align:right; color:var(--muted); font-size:11px; }
+.m { color:var(--muted); font-size:11px; margin:2px 0 6px; }
+.btn { background:#3a3a3a; color:var(--white); border:1px solid #555; border-radius:3px; padding:3px 8px; font:inherit; margin-top:4px; }
+.new { outline:1px dashed var(--orange); outline-offset:2px; }
+</style>
+</head>
+<body>
+<h1>Herb run history moves to the XP tab</h1>
+<p class="lead">It sits under Tree run history. The dashed outline marks what's new. The Herbs tab no longer has it, so it goes straight from "This run" to "Which herb pays best".</p>
+<div class="wrap">
+  <div>
+    <p class="cap">XP tab (bottom)</p>
+    <div class="rl">
+      <div class="tabs"><span class="on">XP</span><span>Trees</span><span>Herbs</span><span>Supplies</span><span class="gear">⚙</span></div>
+      <div class="body">
+        <h3>Profit</h3>
+        <div class="r">Lifetime<b>412,300 gp</b></div>
+        <div class="r">  Herb runs<b>188,900 gp</b></div>
+        <div class="r">  Tree runs<b>223,400 gp</b></div>
+        <h3>Tree run history</h3>
+        <div class="h"><div class="t"><i>Dec 11, 9:40 pm</i><b>112,500 XP · 18</b></div><div class="s">24m (best) · 61k gp · payments −9k</div></div>
+        <div class="h"><div class="t"><i>Dec 10, 8:05 pm</i><b>108,200 XP · 17</b></div><div class="s">26m · 55k gp</div></div>
+        <button class="btn">Clear all history</button>
+        <div class="new">
+          <h3>Herb run history</h3>
+          <div class="h"><div class="t"><i>Dec 11, 9:10 pm</i><b>9,800 XP · 9</b></div><div class="s">11m (best) · 24k gp · 27 picked · seeds −6k</div></div>
+          <div class="h"><div class="t"><i>Dec 10, 7:30 pm</i><b>9,400 XP · 9</b></div><div class="s">12m · 21k gp · 26 picked</div></div>
+          <button class="btn">Clear all history</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">Herbs tab (history gone)</p>
+    <div class="rl">
+      <div class="tabs"><span>XP</span><span>Trees</span><span class="on">Herbs</span><span>Supplies</span><span class="gear">⚙</span></div>
+      <div class="body">
+        <h3>This run</h3>
+        <div class="r">Profit<b>+24,100 gp</b></div>
+        <div class="r">Farming XP<b>9,800</b></div>
+        <h3>Which herb pays best</h3>
+        <div class="m">Per patch at today's prices.</div>
+        <div class="r">Torstol<b>+1,240</b></div>
+        <div class="r">Ranarr<b>+980</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

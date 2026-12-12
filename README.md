@@ -21,6 +21,7 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 - **XP per run**: your average tree run, the planned run, the herb run estimate and the run in progress.
 - **Profit**: lifetime and last-run profit for tree and herb runs. Harvests are valued at live prices, minus seeds, compost and payments. Tree runs count fruit and bark picked against each sapling's seed and the payments you made.
 - **Tree run history**: XP, patches and time for each run, with your best time marked. Delete a run with its ✕.
+- **Herb run history**: XP, profit, herbs picked and time for each run, below the tree runs.
 
 
 ## Trees tab
@@ -44,10 +45,9 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 - **Patches**: every herb patch you've turned on, with its state (ready, diseased, dead, not seen yet) or time left, and the herb you chose for it. Allotments are one entry per location if you turn them on. DF marks disease-free patches.
 - **Run checklist**: harvest, compost, plant and pay for each patch, ticked as you do them. Planting, the last pick and curing or clearing tick from the patch itself, each pick from its Farming XP, and compost from the "You treat the herb patch with..." message.
 
-<img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/herb-profit.png" width="242" alt="Herb run profit, history and which herb pays best">
+<img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/herb-profit.png" width="242" alt="Herb run profit and which herb pays best">
 
 - **Profit: this run**: herbs picked at live prices, minus the seeds you planted, compost and allotment payments, each listed.
-- **Herb run history**: XP, profit, herbs picked and time for each run.
 - **Which herb pays best**: per patch at live prices, the herbs you'd pick on average minus the seed and compost, using your Farming level, compost, magic secateurs, Farming cape and diary bonuses.
 
 ## Supplies tab

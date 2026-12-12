@@ -72,6 +72,8 @@ class TreeRunningPanel extends PluginPanel
 	private static final Color WARN = new Color(0xE8, 0xC3, 0x4A);
 	private static final Color MUTED = ColorScheme.MEDIUM_GRAY_COLOR;
 	private static final Color BANK = TreeRunningOverlay.BANK;
+	/** The name of a patch that isn't due yet: lighter than the "(Ready in ...)" note beside it. */
+	private static final Color NOT_DUE_NAME = new Color(0xDC, 0xDC, 0xDC);
 	private static final Color HERB = TreeRunningOverlay.HERB;
 	private static final Color PAY = TreeRunningOverlay.PAY;
 	private static final Color DF = new Color(0x7C, 0xC4, 0xFF);
@@ -143,7 +145,11 @@ class TreeRunningPanel extends PluginPanel
 		tabs.addTab("Herbs", scroll(herbTab));
 		tabs.addTab("Supplies", scroll(suppliesTab));
 		// The settings tab is a gear, so it's narrower than the four named tabs.
-		tabs.addTab(null, new SettingsTab.GearIcon(ColorScheme.LIGHT_GRAY_COLOR), scroll(settingsTab), "Settings");
+		// FlatLaf reads JTabbedPane.tabInsets from a tab's own content too, so the gear gets less padding than the
+		// text tabs and the others keep their size.
+		javax.swing.JComponent settingsScroll = scroll(settingsTab);
+		settingsScroll.putClientProperty("JTabbedPane.tabInsets", new java.awt.Insets(3, 3, 3, 3));
+		tabs.addTab(null, new SettingsTab.GearIcon(ColorScheme.LIGHT_GRAY_COLOR), settingsScroll, "Settings");
 		add(tabs, BorderLayout.CENTER);
 
 		update(PanelData.EMPTY);
@@ -251,6 +257,10 @@ class TreeRunningPanel extends PluginPanel
 		statsPanel.add(Box.createVerticalStrut(6));
 		statsPanel.add(heading("Tree run history"));
 		addHistory(statsPanel, d.runs, i -> plugin.deleteRun(i), () -> plugin.clearHistory(), false);
+
+		statsPanel.add(Box.createVerticalStrut(6));
+		statsPanel.add(heading("Herb run history"));
+		addHistory(statsPanel, d.herbRuns, i -> plugin.deleteHerbRun(i), () -> plugin.clearHerbHistory(), true);
 	}
 
 	private void addHistory(JPanel panel, List<RunRecord> runs, java.util.function.IntConsumer delete, Runnable clearAll, boolean herbs)
@@ -821,7 +831,7 @@ class TreeRunningPanel extends PluginPanel
 				String travel = d.travelNote(currentStep);
 				if (!travel.trim().isEmpty())
 				{
-					runTab.add(text(travel, MUTED));
+					runTab.add(text(travel, ColorScheme.LIGHT_GRAY_COLOR));
 				}
 			}
 
@@ -843,10 +853,13 @@ class TreeRunningPanel extends PluginPanel
 				String pay = (d.done.contains(key) || d.unpaid.contains(key)) && task.getCrop().getPayment() != null
 					&& task.getLocation().getGardener() >= 0
 					? (d.paid.contains(key) ? " · paid" : " · not paid") : "";
-				box = checkBox(patchLabel(task) + note + state + pay, d.done.contains(key));
 				SeenPatch s = d.seen.get(key);
 				boolean bad = s != null && (s.condition == PatchCondition.DISEASED || s.condition == PatchCondition.DEAD);
-				box.setForeground(bad ? BAD : d.unpaid.contains(key) ? PAY : task.isDue() ? Color.WHITE : MUTED);
+				Color colour = bad ? BAD : d.unpaid.contains(key) ? PAY : task.isDue() ? Color.WHITE : null;
+				// A patch that isn't due keeps a light name, with the "(Ready in ...)" note a step dimmer.
+				box = checkBox(patchLabel(task), note + state + pay, colour != null ? colour : NOT_DUE_NAME,
+					colour != null ? colour : ColorScheme.LIGHT_GRAY_COLOR, d.done.contains(key));
+				box.setForeground(colour != null ? colour : NOT_DUE_NAME);
 				box.setEnabled(task.isDue() || d.done.contains(key));
 			}
 			box.addActionListener(e -> plugin.toggleTask(key));
@@ -1052,7 +1065,7 @@ class TreeRunningPanel extends PluginPanel
 				String travel = d.travelNote(current);
 				if (!travel.trim().isEmpty())
 				{
-					herbTab.add(text(travel, MUTED));
+					herbTab.add(text(travel, ColorScheme.LIGHT_GRAY_COLOR));
 				}
 			}
 			if (task.isAllotment() || d.herbTasks.stream().anyMatch(t -> t.isAllotment() && t.getLocation() == task.getLocation() && t.isDue()))
@@ -1109,10 +1122,6 @@ class TreeRunningPanel extends PluginPanel
 		{
 			herbTab.add(text("This starts counting when you harvest, compost or plant your first patch.", MUTED));
 		}
-
-		// History
-		herbTab.add(section("Herb run history"));
-		addHistory(herbTab, d.herbRuns, i -> plugin.deleteHerbRun(i), () -> plugin.clearHerbHistory(), true);
 
 		// Picker
 		herbTab.add(section("Which herb pays best"));
@@ -1631,6 +1640,24 @@ class TreeRunningPanel extends PluginPanel
 		box.setFont(FontManager.getRunescapeSmallFont());
 		box.setAlignmentX(LEFT_ALIGNMENT);
 		return box;
+	}
+
+	/** A checkbox whose label is a name plus a detail in a dimmer colour, such as "Yew" and " (Ready in 1h 18m)". */
+	static JCheckBox checkBox(String name, String detail, Color nameColour, Color detailColour, boolean selected)
+	{
+		String html = "<font color='" + hex(nameColour) + "'>" + escape(name) + "</font>"
+			+ (detail.isEmpty() ? "" : "<font color='" + hex(detailColour) + "'>" + escape(detail) + "</font>");
+		JCheckBox box = new JCheckBox("<html><body style='width:150px'>" + html + "</body></html>", selected);
+		box.setOpaque(false);
+		box.setForeground(nameColour);
+		box.setFont(FontManager.getRunescapeSmallFont());
+		box.setAlignmentX(LEFT_ALIGNMENT);
+		return box;
+	}
+
+	private static String hex(Color c)
+	{
+		return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
 	}
 
 	private static JButton button(String s)

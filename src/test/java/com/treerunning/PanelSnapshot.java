@@ -146,8 +146,12 @@ public class PanelSnapshot
 		Set<HerbLocation> on = EnumSet.allOf(HerbLocation.class);
 		on.remove(HerbLocation.HARMONY_ISLAND);
 		HerbSettings herbSettings = new HerbSettings(herbs, on, EnumSet.of(HerbLocation.CATHERBY), AllotmentType.SNAPE_GRASS,
-			false, Compost.BOTTOMLESS, 90, 0.10, 0.05, false, true);
+			false, Compost.BOTTOMLESS, 90, 0.10, 0.05, false, true)
+			.withCactus(EnumSet.of(HerbLocation.FARMING_GUILD, HerbLocation.AL_KHARID),
+				com.treerunning.data.CactusType.POTATO_CACTUS, false, false);
 		Map<String, SeenPatch> seen = new HashMap<>(seenTrees);
+		seen.put(HerbTask.cactusKey(HerbLocation.FARMING_GUILD), new SeenPatch(PatchCondition.GROWN, 6, 8, 10, "Potato cactus", now - 900_000L));
+		seen.put(HerbTask.cactusKey(HerbLocation.AL_KHARID), new SeenPatch(PatchCondition.CHECK_HEALTH, 7, 8, 10, "Potato cactus", now - 900_000L));
 		seen.put(HerbTask.keyFor(HerbLocation.FARMING_GUILD, -1), new SeenPatch(PatchCondition.GROWN, 0, 1, 20, "Snapdragon", now - 900_000L));
 		seen.put(HerbTask.keyFor(HerbLocation.FALADOR, -1), new SeenPatch(PatchCondition.DISEASED, 2, 5, 20, "Ranarr", now - 900_000L));
 		seen.put(HerbTask.keyFor(HerbLocation.WEISS, -1), new SeenPatch(PatchCondition.GROWING, 2, 5, 20, "Snapdragon", now - 600_000L));
@@ -189,7 +193,7 @@ public class PanelSnapshot
 		Map<String, Long> est = new HashMap<>();
 		for (HerbTask t : data.herbTasks)
 		{
-			if (!t.isAllotment())
+			if (t.isHerb())
 			{
 				est.put(t.getKey(), HerbPlanner.estimate(t.getHerb(), t.getLocation(), herbSettings, id -> herbPrice.getOrDefault(id, 0L)).getProfit());
 			}

@@ -22,7 +22,8 @@ final class TrackedPatch
 	{
 		TREE,
 		HERB,
-		ALLOTMENT
+		ALLOTMENT,
+		CACTUS
 	}
 
 	final String key;
@@ -65,6 +66,10 @@ final class TrackedPatch
 		{
 			return tree.getDisplayName();
 		}
+		if (type == Type.CACTUS)
+		{
+			return herb.getDisplayName() + " cactus patch";
+		}
 		return herb.getDisplayName() + (allotment < 0 ? " herb patch" : " " + herb.allotmentName(allotment).toLowerCase());
 	}
 
@@ -82,8 +87,16 @@ final class TrackedPatch
 		}
 		for (HerbLocation location : HerbLocation.values())
 		{
-			all.add(new TrackedPatch(HerbTask.keyFor(location, -1), Type.HERB, PatchKind.HERB, location.getHerbVarbit(), null,
-				location, -1, -1, -1));
+			if (location.hasHerbPatch())
+			{
+				all.add(new TrackedPatch(HerbTask.keyFor(location, -1), Type.HERB, PatchKind.HERB, location.getHerbVarbit(), null,
+					location, -1, -1, -1));
+			}
+			if (location.getCactusVarbit() >= 0)
+			{
+				all.add(new TrackedPatch(HerbTask.cactusKey(location), Type.CACTUS, PatchKind.CACTUS, location.getCactusVarbit(), null,
+					location, -1, location.getCactusGardener(), location.getCactusOption()));
+			}
 			int[] varbits = location.getAllotmentVarbits();
 			for (int i = 0; i < varbits.length; i++)
 			{

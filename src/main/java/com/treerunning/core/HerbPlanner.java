@@ -1,6 +1,7 @@
 package com.treerunning.core;
 
 import com.treerunning.data.AllotmentType;
+import com.treerunning.data.CactusType;
 import com.treerunning.data.Compost;
 import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
@@ -32,23 +33,86 @@ public final class HerbPlanner
 		List<HerbTask> tasks = new ArrayList<>();
 		for (HerbLocation location : settings.order)
 		{
-			if (!settings.enabled.contains(location))
+			if (location.hasHerbPatch() && settings.enabled.contains(location))
 			{
-				continue;
-			}
-			tasks.add(task(location, java.util.Collections.singletonList(HerbTask.keyFor(location, -1)),
-				settings.herbAt(location), null, settings, seen, now));
-			if (settings.allotments.contains(location) && location.getAllotmentCount() > 0)
-			{
-				List<String> keys = new ArrayList<>();
-				for (int i = 0; i < location.getAllotmentCount(); i++)
+				tasks.add(task(location, java.util.Collections.singletonList(HerbTask.keyFor(location, -1)),
+					settings.herbAt(location), null, settings, seen, now));
+				if (settings.allotments.contains(location) && location.getAllotmentCount() > 0)
 				{
-					keys.add(HerbTask.keyFor(location, i));
+					List<String> keys = new ArrayList<>();
+					for (int i = 0; i < location.getAllotmentCount(); i++)
+					{
+						keys.add(HerbTask.keyFor(location, i));
+					}
+					tasks.add(task(location, keys, null, settings.allotmentCrop, settings, seen, now));
 				}
-				tasks.add(task(location, keys, null, settings.allotmentCrop, settings, seen, now));
+			}
+			// The cactus patch has its own switch, so it can be on where the herb patch is off.
+			if (location.getCactusVarbit() >= 0 && settings.cactusPatches.contains(location))
+			{
+				tasks.add(cactusTask(location, settings, seen, now));
 			}
 		}
 		return tasks;
+	}
+
+	private static HerbTask cactusTask(HerbLocation location, HerbSettings settings, Map<String, SeenPatch> seenMap, long now)
+	{
+		String key = HerbTask.cactusKey(location);
+		SeenPatch s = seenMap.get(key);
+		PatchCondition condition = predict(s, now);
+		long readyAt = condition == PatchCondition.GROWING ? s.readyBy() : 0;
+		CactusType growing = s == null || s.crop == null ? null : CactusType.byCropName(s.crop);
+		CactusType pick = growing != null ? growing : settings.cactusCrop;
+		// A cactus that has just finished growing needs its health checked before it can be picked.
+		boolean check = condition == PatchCondition.CHECK_HEALTH
+			|| condition == PatchCondition.GROWN && s != null && s.condition == PatchCondition.GROWING;
+		boolean standing = condition == PatchCondition.GROWN || condition == PatchCondition.CHECK_HEALTH
+			|| condition == PatchCondition.UNKNOWN;
+
+		List<HerbTask.Step> steps = new ArrayList<>();
+		if (condition == PatchCondition.DISEASED)
+		{
+			steps.add(new HerbTask.Step(HerbTask.CURE, "Cure it (plant cure) or clear it"));
+		}
+		if (condition == PatchCondition.DEAD)
+		{
+			steps.add(new HerbTask.Step(HerbTask.CLEAR, "Clear the dead cactus"));
+		}
+		if (check)
+		{
+			steps.add(new HerbTask.Step(HerbTask.CHECK, "Check health"));
+		}
+		if (standing)
+		{
+			steps.add(new HerbTask.Step(HerbTask.HARVEST, "Pick the " + pick.getProduceName()));
+			if (settings.replantCactus)
+			{
+				steps.add(new HerbTask.Step(HerbTask.CLEAR, "Dig it up"));
+			}
+		}
+		boolean plant = condition == PatchCondition.EMPTY || condition == PatchCondition.DEAD || condition == PatchCondition.STUMP
+			|| standing && settings.replantCactus;
+		if (plant)
+		{
+			HerbTask.Step composting = settings.compost == Compost.NONE ? null : new HerbTask.Step(HerbTask.COMPOST, "Compost");
+			if (composting != null && settings.compostFirst)
+			{
+				steps.add(composting);
+			}
+			steps.add(new HerbTask.Step(HerbTask.PLANT, "Plant " + settings.cactusCrop.getDisplayName().toLowerCase()));
+			if (composting != null && !settings.compostFirst)
+			{
+				steps.add(composting);
+			}
+			if (settings.payForCactus)
+			{
+				steps.add(new HerbTask.Step(HerbTask.PAY, "Pay " + settings.cactusCrop.getPaymentQuantity() + " "
+					+ settings.cactusCrop.getPaymentName()));
+			}
+		}
+		return new HerbTask(location, false, null, null, settings.cactusCrop, condition, readyAt, s != null,
+			java.util.Collections.singletonList(key), steps);
 	}
 
 	/** What a patch most likely looks like now; weeds on an empty patch still count as empty. */
@@ -221,7 +285,7 @@ public final class HerbPlanner
 		int compost = 0;
 		for (HerbTask task : tasks)
 		{
-			if (!task.isDue())
+			if (!task.isDue() || task.isCactus() && !task.hasStep(HerbTask.PLANT))
 			{
 				continue;
 			}
@@ -234,6 +298,17 @@ public final class HerbPlanner
 			{
 				seeds.merge(task.getHerb().getSeedId(), 1, Integer::sum);
 				names.put(task.getHerb().getSeedId(), task.getHerb().getDisplayName() + " seed");
+			}
+			else if (task.isCactus())
+			{
+				CactusType crop = task.getCactus();
+				seeds.merge(crop.getSeedId(), 1, Integer::sum);
+				names.put(crop.getSeedId(), crop.getDisplayName() + " seed");
+				if (task.hasStep(HerbTask.PAY) && !task.isDone(done, HerbTask.PAY))
+				{
+					payments.merge(crop.getPaymentId(), crop.getPaymentQuantity(), Integer::sum);
+					names.put(crop.getPaymentId(), crop.getPaymentName());
+				}
 			}
 			else
 			{

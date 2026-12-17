@@ -1,6 +1,7 @@
 package com.treerunning.core;
 
 import com.treerunning.data.AllotmentType;
+import com.treerunning.data.CactusType;
 import com.treerunning.data.Compost;
 import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
@@ -31,6 +32,41 @@ public final class HerbSettings
 	public final boolean compostFirst;
 	/** The order the patches are visited in. */
 	public final java.util.List<HerbLocation> order;
+	/** Where the cactus patch is switched on. */
+	public final Set<HerbLocation> cactusPatches;
+	public final CactusType cactusCrop;
+	/** True to dig the cactus up and replant it each run; false to pick it and leave it in. */
+	public final boolean replantCactus;
+	public final boolean payForCactus;
+
+	private HerbSettings(HerbSettings base, Set<HerbLocation> cactusPatches, CactusType cactusCrop, boolean replantCactus,
+		boolean payForCactus)
+	{
+		this.herbs = base.herbs;
+		this.enabled = base.enabled;
+		this.allotments = base.allotments;
+		this.allotmentCrop = base.allotmentCrop;
+		this.payForAllotments = base.payForAllotments;
+		this.compost = base.compost;
+		this.farmingLevel = base.farmingLevel;
+		this.itemBonus = base.itemBonus;
+		this.kandarinBonus = base.kandarinBonus;
+		this.kourendHard = base.kourendHard;
+		this.countSeeds = base.countSeeds;
+		this.compostFirst = base.compostFirst;
+		this.order = base.order;
+		this.cactusPatches = Collections.unmodifiableSet(cactusPatches.isEmpty()
+			? EnumSet.noneOf(HerbLocation.class) : EnumSet.copyOf(cactusPatches));
+		this.cactusCrop = cactusCrop;
+		this.replantCactus = replantCactus;
+		this.payForCactus = payForCactus;
+	}
+
+	/** These settings with the cactus patches at the given locations added to the run. */
+	public HerbSettings withCactus(Set<HerbLocation> patches, CactusType crop, boolean replant, boolean pay)
+	{
+		return new HerbSettings(this, patches, crop, replant, pay);
+	}
 
 	public HerbSettings(Map<HerbLocation, HerbType> herbs, Set<HerbLocation> enabled, Set<HerbLocation> allotments,
 		AllotmentType allotmentCrop, boolean payForAllotments, Compost compost, int farmingLevel, double itemBonus,
@@ -52,6 +88,10 @@ public final class HerbSettings
 		AllotmentType allotmentCrop, boolean payForAllotments, Compost compost, int farmingLevel, double itemBonus,
 		double kandarinBonus, boolean kourendHard, boolean countSeeds, boolean compostFirst, java.util.List<HerbLocation> order)
 	{
+		this.cactusPatches = Collections.emptySet();
+		this.cactusCrop = CactusType.POTATO_CACTUS;
+		this.replantCactus = false;
+		this.payForCactus = false;
 		this.order = Collections.unmodifiableList(new java.util.ArrayList<>(order));
 		this.compostFirst = compostFirst;
 		this.herbs = Collections.unmodifiableMap(new EnumMap<>(herbs.isEmpty() ? new EnumMap<>(HerbLocation.class) : herbs));

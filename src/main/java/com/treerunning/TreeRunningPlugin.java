@@ -25,6 +25,7 @@ import com.treerunning.core.TickClock;
 import com.treerunning.core.XpProjection;
 import com.treerunning.core.XpTable;
 import com.treerunning.data.AllotmentType;
+import com.treerunning.data.CactusType;
 import com.treerunning.data.Compost;
 import com.treerunning.data.CropType;
 import com.treerunning.data.FarmingContract;
@@ -281,6 +282,11 @@ public class TreeRunningPlugin extends Plugin
 			trackedItems.add(herb.getSeedId());
 		}
 		for (AllotmentType crop : AllotmentType.values())
+		{
+			trackedItems.add(crop.getSeedId());
+			trackedItems.add(crop.getPaymentId());
+		}
+		for (CactusType crop : CactusType.values())
 		{
 			trackedItems.add(crop.getSeedId());
 			trackedItems.add(crop.getPaymentId());
@@ -945,6 +951,19 @@ public class TreeRunningPlugin extends Plugin
 	private boolean matchHerb(TrackedPatch patch, PatchReading before, PatchReading after, int xpTick, int delta)
 	{
 		String key = patch.key;
+		if (patch.type == TrackedPatch.Type.CACTUS)
+		{
+			// Everything done to a cactus is recorded from the patch itself (onCactusChanged); this is only the XP.
+			// A cactus growing one back gives no XP, so a drop that lines up with that is from another patch.
+			if (before != null && before.getCondition() == PatchCondition.GROWN
+				&& after.getCondition() == PatchCondition.GROWN && after.getStage() > before.getStage())
+			{
+				return matchHerbPick(xpTick, delta);
+			}
+			startHerbRunIfNeeded();
+			state.herbXp += delta;
+			return true;
+		}
 		PatchCondition was = before == null ? PatchCondition.UNKNOWN : before.getCondition();
 		if (after.getCondition() == PatchCondition.GROWING && after.getStage() == 0 && !after.isWeeds())
 		{
@@ -1003,7 +1022,8 @@ public class TreeRunningPlugin extends Plugin
 		}
 		for (TrackedPatch patch : TrackedPatch.ALL)
 		{
-			if (patch.type == TrackedPatch.Type.TREE || !patch.isAt(p.getX(), p.getY(), p.getPlane()))
+			if (patch.type == TrackedPatch.Type.TREE || patch.type == TrackedPatch.Type.CACTUS
+				|| !patch.isAt(p.getX(), p.getY(), p.getPlane()))
 			{
 				continue;
 			}
@@ -1074,7 +1094,18 @@ public class TreeRunningPlugin extends Plugin
 		int seedId;
 		int count;
 		String name;
-		if (patch.type == TrackedPatch.Type.HERB)
+		if (patch.type == TrackedPatch.Type.CACTUS)
+		{
+			CactusType c = CactusType.byCropName(crop);
+			if (c == null)
+			{
+				return;
+			}
+			seedId = c.getSeedId();
+			count = 1;
+			name = c.getDisplayName();
+		}
+		else if (patch.type == TrackedPatch.Type.HERB)
 		{
 			HerbType h = HerbType.byCropName(crop);
 			if (h == null)
@@ -1174,7 +1205,11 @@ public class TreeRunningPlugin extends Plugin
 		{
 			if (!planted)
 			{
-				return false;
+				return patch.type == TrackedPatch.Type.CACTUS && onCactusChanged(patch, before, after, tick);
+			}
+			if (patch.type == TrackedPatch.Type.CACTUS)
+			{
+				state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.CHECK));
 			}
 			startHerbRunIfNeeded();
 			state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.PLANT));
@@ -1217,6 +1252,62 @@ public class TreeRunningPlugin extends Plugin
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * A cactus patch changing in front of you, other than a planting. The varbit says how many spines
+	 * or potato cacti are on it, so each one that comes off is a pick.
+	 */
+	private boolean onCactusChanged(TrackedPatch patch, PatchReading before, PatchReading after, int tick)
+	{
+		PatchCondition was = before.getCondition();
+		PatchCondition now = after.getCondition();
+		String done = null;
+		if (was == PatchCondition.CHECK_HEALTH && now == PatchCondition.GROWN)
+		{
+			done = HerbTask.CHECK;
+			herbLastMatch = "Checked " + patch.name();
+		}
+		else if (was == PatchCondition.GROWN && now == PatchCondition.GROWN)
+		{
+			int picked = before.getStage() - after.getStage();
+			CactusType crop = CactusType.byCropName(after.getCrop());
+			if (picked <= 0 || crop == null)
+			{
+				// Growing one back.
+				return false;
+			}
+			startHerbRunIfNeeded();
+			state.herbPicked += picked;
+			state.herbValue += (long) picked * price(crop.getProduceId());
+			state.herbLastTickAt = System.currentTimeMillis();
+			herbLastMatch = "Picked " + picked + " " + crop.getProduceName() + " at " + patch.name();
+			if (after.getStage() == 0)
+			{
+				state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.HARVEST));
+			}
+			debug.log(tick, "  " + herbLastMatch);
+			return true;
+		}
+		else if (was == PatchCondition.DISEASED && (now == PatchCondition.GROWING || now == PatchCondition.CHECK_HEALTH))
+		{
+			done = HerbTask.CURE;
+			herbLastMatch = "Cured " + patch.name();
+		}
+		else if (was != PatchCondition.EMPTY && now == PatchCondition.EMPTY)
+		{
+			done = HerbTask.CLEAR;
+			herbLastMatch = "Cleared " + patch.name();
+		}
+		if (done == null)
+		{
+			return false;
+		}
+		startHerbRunIfNeeded();
+		state.herbDone.add(HerbTask.stepKey(patch.key, done));
+		state.herbLastTickAt = System.currentTimeMillis();
+		debug.log(tick, "  " + herbLastMatch);
+		return true;
 	}
 
 	/** Keeps the run's clock going while you work on its patches. */
@@ -1342,6 +1433,18 @@ public class TreeRunningPlugin extends Plugin
 			startHerbRunIfNeeded();
 			state.herbDone.add(HerbTask.stepKey(key, HerbTask.PAY));
 			state.herbCost += allotmentPaymentCost();
+		}
+		if (patch != null && patch.type == TrackedPatch.Type.CACTUS)
+		{
+			startHerbRunIfNeeded();
+			state.herbDone.add(HerbTask.stepKey(key, HerbTask.PAY));
+			SeenPatch seen = state.seen.get(key);
+			CactusType crop = seen == null ? null : CactusType.byCropName(seen.crop);
+			if (crop == null)
+			{
+				crop = config.cactusCrop();
+			}
+			state.herbCost += (long) crop.getPaymentQuantity() * price(crop.getPaymentId());
 		}
 		debug.log(client.getTickCount(), "Paid the gardener for " + (patch != null ? patch.name() : key));
 		if (patch != null && patch.type == TrackedPatch.Type.TREE)
@@ -1554,7 +1657,8 @@ public class TreeRunningPlugin extends Plugin
 		state.herbCompostCost = 0;
 		state.herbSeeds.clear();
 		state.herbXp = 0;
-		state.paid.removeIf(k -> TrackedPatch.BY_KEY.containsKey(k) && TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.ALLOTMENT);
+		state.paid.removeIf(k -> TrackedPatch.BY_KEY.containsKey(k) && (TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.ALLOTMENT
+			|| TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.CACTUS));
 	}
 
 	private void endHerbRun()
@@ -1713,6 +1817,17 @@ public class TreeRunningPlugin extends Plugin
 			if (task.getHerb() != null)
 			{
 				herb.add(task.getHerb().getSeedId());
+			}
+			else if (task.isCactus())
+			{
+				if (task.hasStep(HerbTask.PLANT))
+				{
+					herb.add(task.getCactus().getSeedId());
+				}
+				if (task.hasStep(HerbTask.PAY))
+				{
+					herb.add(task.getCactus().getPaymentId());
+				}
 			}
 			else
 			{
@@ -1935,8 +2050,31 @@ public class TreeRunningPlugin extends Plugin
 		return value == null ? !location.isOffByDefault() : Boolean.parseBoolean(value);
 	}
 
+	boolean isCactusEnabled(HerbLocation location)
+	{
+		switch (location)
+		{
+			case FARMING_GUILD:
+				return config.cactusFarmingGuild();
+			case AL_KHARID:
+				return config.cactusAlKharid();
+			default:
+				return false;
+		}
+	}
+
+	/** Whether a stop on the herb route has anything switched on. */
+	boolean isHerbStopEnabled(HerbLocation location)
+	{
+		return isHerbEnabled(location) || isCactusEnabled(location);
+	}
+
 	boolean isHerbEnabled(HerbLocation location)
 	{
+		if (!location.hasHerbPatch())
+		{
+			return false;
+		}
 		return herbFlag(TreeRunningConfig.HERB_ENABLED_KEYS, location, location != HerbLocation.HARMONY_ISLAND);
 	}
 
@@ -2194,8 +2332,17 @@ public class TreeRunningPlugin extends Plugin
 		Map<HerbLocation, HerbType> herbs = new EnumMap<>(HerbLocation.class);
 		Set<HerbLocation> enabled = EnumSet.noneOf(HerbLocation.class);
 		Set<HerbLocation> allotments = EnumSet.noneOf(HerbLocation.class);
+		Set<HerbLocation> cactus = EnumSet.noneOf(HerbLocation.class);
 		for (HerbLocation location : HerbLocation.values())
 		{
+			if (isCactusEnabled(location))
+			{
+				cactus.add(location);
+			}
+			if (!location.hasHerbPatch())
+			{
+				continue;
+			}
 			HerbType contract = contractHerb;
 			herbs.put(location, config.farmingContract() && contract != null && location == HerbLocation.FARMING_GUILD
 				? contract : herbChoice(location));
@@ -2211,7 +2358,8 @@ public class TreeRunningPlugin extends Plugin
 		double items = (config.magicSecateurs() ? 0.10 : 0) + (config.farmingCape() ? 0.05 : 0);
 		return new HerbSettings(herbs, enabled, allotments, config.allotmentCrop(), config.payForAllotments(), config.compost(),
 			level, items, config.kandarinDiary().bonus(), config.kourendHard(), !config.ironmanSeeds(),
-			config.compostOrder() == TreeRunningConfig.CompostOrder.BEFORE_PLANTING, herbOrder.getLocations());
+			config.compostOrder() == TreeRunningConfig.CompostOrder.BEFORE_PLANTING, herbOrder.getLocations())
+			.withCactus(cactus, config.cactusCrop(), config.cactusMode() == TreeRunningConfig.CactusMode.REPLANT, config.payForCactus());
 	}
 
 	private int goalXp()
@@ -2345,12 +2493,13 @@ public class TreeRunningPlugin extends Plugin
 		Map<Integer, Integer> carried = new HashMap<>(inv);
 		equipment.forEach((k, v) -> carried.merge(k, v, Integer::sum));
 		d.herbTasks = herbTasks;
-		if (config.payForAllotments())
 		{
+			// Allotments and cactus patches planted this run whose gardener hasn't been paid.
 			Set<String> unpaidAllotments = new HashSet<>();
 			for (HerbTask task : herbTasks)
 			{
-				if (!task.isAllotment() || task.getLocation().getAllotmentGardener() < 0)
+				boolean allotment = task.isAllotment() && config.payForAllotments() && task.getLocation().getAllotmentGardener() >= 0;
+				if (!allotment && !(task.isCactus() && config.payForCactus()))
 				{
 					continue;
 				}
@@ -2402,7 +2551,7 @@ public class TreeRunningPlugin extends Plugin
 		Map<String, Long> perPatch = new HashMap<>();
 		for (HerbTask task : herbTasks)
 		{
-			if (!task.isAllotment())
+			if (task.isHerb())
 			{
 				perPatch.put(task.getKey(), HerbPlanner.estimate(task.getHerb(), task.getLocation(), herbSettings,
 					id -> itemManager.getItemPriceWithSource(id, true)).getProfit());
@@ -2417,7 +2566,7 @@ public class TreeRunningPlugin extends Plugin
 			for (HerbTask task : herbTasks)
 			{
 				RouteStep step = task.getLocation().getTreeStep();
-				if (step != null && !task.isAllotment() && task.isDue()
+				if (step != null && task.isHerb() && task.isDue()
 					&& task.getCondition() != PatchCondition.UNKNOWN)
 				{
 					onTheWay.computeIfAbsent(step, s -> new ArrayList<>()).add(task);
@@ -2448,7 +2597,7 @@ public class TreeRunningPlugin extends Plugin
 		int herbPatches = 0;
 		for (HerbTask task : herbTasks)
 		{
-			if (task.isAllotment())
+			if (!task.isHerb())
 			{
 				continue;
 			}

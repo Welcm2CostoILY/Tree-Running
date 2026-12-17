@@ -1,6 +1,7 @@
 package com.treerunning;
 
 import com.treerunning.data.AllotmentType;
+import com.treerunning.data.CactusType;
 import com.treerunning.data.Compost;
 import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
@@ -171,6 +172,57 @@ public interface TreeRunningConfig extends Config
 	String herbSection = "herbSection";
 
 	String herbPatchSection = "herbPatchSection";
+
+	String cactusSection = "cactusSection";
+
+	enum CactusMode
+	{
+		PICK("Pick and leave it in"),
+		REPLANT("Pick, dig up, replant");
+
+		private final String label;
+
+		CactusMode(String label)
+		{
+			this.label = label;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	@ConfigItem(keyName = "cactusAlKharid", name = "Al Kharid", description = "Include the Al Kharid cactus patch in herb runs", section = cactusSection, position = 80, hidden = true)
+	default boolean cactusAlKharid()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "cactusFarmingGuild", name = "Farming Guild", description = "Include the Farming Guild cactus patch in herb runs", section = cactusSection, position = 81, hidden = true)
+	default boolean cactusFarmingGuild()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "cactusCrop", name = "What you grow", description = "What you plant in your cactus patches. Potato cactus grows in about 70 minutes, cactus in about 9 hours", section = cactusSection, position = 82, hidden = true)
+	default CactusType cactusCrop()
+	{
+		return CactusType.POTATO_CACTUS;
+	}
+
+	@ConfigItem(keyName = "cactusMode", name = "When it's grown", description = "A cactus grows back after you pick it, so you can leave it in, or dig it up and replant it for the XP", section = cactusSection, position = 83, hidden = true)
+	default CactusMode cactusMode()
+	{
+		return CactusMode.PICK;
+	}
+
+	@ConfigItem(keyName = "payForCactus", name = "Pay to protect cactus patches", description = "Adds a payment step when you plant one, and the payment to bring with you", section = cactusSection, position = 84, hidden = true)
+	default boolean payForCactus()
+	{
+		return false;
+	}
 
 	String overlaySection = "overlaySection";
 

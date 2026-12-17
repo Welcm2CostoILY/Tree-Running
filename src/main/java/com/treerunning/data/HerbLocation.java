@@ -39,7 +39,11 @@ public enum HerbLocation
 		11321),
 	WEISS("Weiss", 4771, new int[0], -1, new int[0],
 		"Making Friends with My Arm", Bonus.NONE, "Making Friends with My Arm", "Icy basalt → Weiss", null,
-		11325);
+		11325),
+	/** No herb patch: only the cactus patch. */
+	AL_KHARID("Al Kharid", -1, new int[0], -1, new int[0],
+		null, Bonus.NONE, null, "Ring of dueling → Emir's Arena, run north", null,
+		13106, 13362, 13105);
 
 	/** Where an extra yield bonus comes from. */
 	public enum Bonus
@@ -87,6 +91,45 @@ public enum HerbLocation
 	public int getHerbVarbit()
 	{
 		return herbVarbit;
+	}
+
+	public boolean hasHerbPatch()
+	{
+		return herbVarbit >= 0;
+	}
+
+	/** The cactus patch's varbit here, or -1 where there isn't one. */
+	public int getCactusVarbit()
+	{
+		switch (this)
+		{
+			case FARMING_GUILD:
+				return 7904;
+			case AL_KHARID:
+				return 4771;
+			default:
+				return -1;
+		}
+	}
+
+	/** The gardener who protects the cactus patch, or -1. */
+	public int getCactusGardener()
+	{
+		switch (this)
+		{
+			case FARMING_GUILD:
+				return NpcID.FARMING_GARDENER_FARMGUILD_T1;
+			case AL_KHARID:
+				return NpcID.FARMING_GARDENER_CACTUS;
+			default:
+				return -1;
+		}
+	}
+
+	/** The cactus patch's option in the gardener's "which patch?" dialogue, or -1 if it's their only patch. */
+	public int getCactusOption()
+	{
+		return this == FARMING_GUILD ? 0 : -1;
 	}
 
 	/** The allotment varbits here, north/west patch first. Empty where there are none. */

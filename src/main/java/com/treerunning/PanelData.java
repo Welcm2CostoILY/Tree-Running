@@ -199,7 +199,7 @@ final class PanelData
 		int n = 0;
 		for (HerbTask t : herbTasks)
 		{
-			if (t.isDue() && t.isDone(herbDone, HerbTask.PLANT))
+			if (t.isDue() && t.isFinished(herbDone))
 			{
 				n++;
 			}

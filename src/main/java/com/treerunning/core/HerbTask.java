@@ -1,6 +1,7 @@
 package com.treerunning.core;
 
 import com.treerunning.data.AllotmentType;
+import com.treerunning.data.CactusType;
 import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
 import com.treerunning.data.PatchCondition;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One entry on a herb run: a location's herb patch, or all of its allotments together.
+ * One entry on a herb run: a location's herb patch, its cactus patch, or all of its allotments together.
  * Steps are tracked per patch underneath ("allot:HOSIDIUS:0|plant"), and a step on the
  * allotment entry counts as done once every allotment there has done it.
  */
@@ -22,6 +23,8 @@ public final class HerbTask
 	public static final String COMPOST = "compost";
 	public static final String PLANT = "plant";
 	public static final String PAY = "pay";
+	/** Checking a grown cactus's health. */
+	public static final String CHECK = "check";
 
 	/** A step at a patch: harvest, compost, plant and so on. */
 	public static final class Step
@@ -50,6 +53,7 @@ public final class HerbTask
 	private final boolean allotments;
 	private final HerbType herb;
 	private final AllotmentType allotmentCrop;
+	private final CactusType cactus;
 	private final PatchCondition condition;
 	private final long readyAt;
 	private final boolean seen;
@@ -59,6 +63,13 @@ public final class HerbTask
 	HerbTask(HerbLocation location, boolean allotments, HerbType herb, AllotmentType allotmentCrop, PatchCondition condition,
 		long readyAt, boolean seen, List<String> patchKeys, List<Step> steps)
 	{
+		this(location, allotments, herb, allotmentCrop, null, condition, readyAt, seen, patchKeys, steps);
+	}
+
+	HerbTask(HerbLocation location, boolean allotments, HerbType herb, AllotmentType allotmentCrop, CactusType cactus,
+		PatchCondition condition, long readyAt, boolean seen, List<String> patchKeys, List<Step> steps)
+	{
+		this.cactus = cactus;
 		this.location = location;
 		this.allotments = allotments;
 		this.herb = herb;
@@ -76,6 +87,12 @@ public final class HerbTask
 		return allotment < 0 ? "herb:" + location.name() : "allot:" + location.name() + ":" + allotment;
 	}
 
+	/** The key of a location's cactus patch: "cactus:AL_KHARID". */
+	public static String cactusKey(HerbLocation location)
+	{
+		return "cactus:" + location.name();
+	}
+
 	/** The key of a location's allotments together, as one entry. */
 	public static String allotmentsKey(HerbLocation location)
 	{
@@ -89,6 +106,10 @@ public final class HerbTask
 
 	public String getKey()
 	{
+		if (cactus != null)
+		{
+			return cactusKey(location);
+		}
 		return allotments ? allotmentsKey(location) : keyFor(location, -1);
 	}
 
@@ -146,6 +167,56 @@ public final class HerbTask
 		return allotments;
 	}
 
+	/** True for a herb patch itself, not the allotments or a cactus patch. */
+	public boolean isHerb()
+	{
+		return herb != null;
+	}
+
+	public boolean isCactus()
+	{
+		return cactus != null;
+	}
+
+	/** What to plant in the cactus patch, or null if this isn't one. */
+	public CactusType getCactus()
+	{
+		return cactus;
+	}
+
+	/**
+	 * Whether this visit is over: the patch is planted, or for a cactus that stays in the ground,
+	 * everything but the health check is done.
+	 */
+	public boolean isFinished(Set<String> done)
+	{
+		if (cactus == null || hasStep(PLANT))
+		{
+			return isDone(done, PLANT);
+		}
+		for (Step s : steps)
+		{
+			if (!s.getId().equals(CHECK) && !isDone(done, s.getId()))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether this entry has that step at all. */
+	public boolean hasStep(String id)
+	{
+		for (Step s : steps)
+		{
+			if (s.getId().equals(id))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** How many patches this entry covers (2 for most allotment pairs). */
 	public int getPatchCount()
 	{
@@ -166,11 +237,19 @@ public final class HerbTask
 
 	public String getPlantName()
 	{
+		if (cactus != null)
+		{
+			return cactus.getDisplayName();
+		}
 		return herb != null ? herb.getDisplayName() : allotmentCrop.getDisplayName();
 	}
 
 	public String getLabel()
 	{
+		if (cactus != null)
+		{
+			return "Cactus patch";
+		}
 		return allotments ? (patchKeys.size() > 1 ? "Allotments" : "Allotment") : "Herb patch";
 	}
 

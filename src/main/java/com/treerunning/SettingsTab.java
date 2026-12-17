@@ -49,6 +49,7 @@ final class SettingsTab
 {
 	/** What the latest update added, newest first. Edit this list when you release. */
 	static final List<String> NEWEST = Arrays.asList(
+		"Cactus patches can join your herb runs, and what you pick counts toward your profit",
 		"All your settings now live right here, under the gear",
 		"Drag your route stops and herb patches into the order you like",
 		"Got a Farming Guild contract? Turn on the contract setting and the Guild patch plants what it asks for",
@@ -76,6 +77,7 @@ final class SettingsTab
 		{TreeRunningConfig.treePatchSection, "Tree patches", false, true},
 		{TreeRunningConfig.herbSection, "Herb runs", false, false},
 		{TreeRunningConfig.herbPatchSection, "Herb patches", false, true},
+		{TreeRunningConfig.cactusSection, "Cactus patches", false, false},
 		{TreeRunningConfig.overlaySection, "Overlay and highlights", false, false},
 		{TreeRunningConfig.colourSection, "Sapling and patch colours", false, false},
 		{"route", "Route editor", false, false},

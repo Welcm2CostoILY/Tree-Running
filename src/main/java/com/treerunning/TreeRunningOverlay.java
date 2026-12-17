@@ -135,7 +135,7 @@ class TreeRunningOverlay extends OverlayPanel
 		HerbTask next = null;
 		for (HerbTask task : d.herbTasks)
 		{
-			if (task.isDue() && !task.isDone(d.herbDone, HerbTask.PLANT))
+			if (task.isDue() && !task.isFinished(d.herbDone))
 			{
 				next = task;
 				break;
@@ -162,7 +162,7 @@ class TreeRunningOverlay extends OverlayPanel
 			{
 				boolean done = task.isDone(d.herbDone, step.getId());
 				panelComponent.getChildren().add(LineComponent.builder()
-					.left((done ? "[x] " : "[ ] ") + (task.isAllotment() ? task.getLabel() + ": " : "") + step.getLabel())
+					.left((done ? "[x] " : "[ ] ") + (task.isHerb() ? "" : task.getLabel() + ": ") + step.getLabel())
 					.leftColor(done ? DONE : TODO)
 					.build());
 			}

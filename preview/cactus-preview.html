@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Running: cactus patches preview</title>
+<style>
+:root { color-scheme: dark; --page:#141414; --line:#3a3a3a; --text:#c8c8c8; --white:#f2f2f2; --muted:#9a9a9a; --orange:#dc8a00; --good:#6cc24a; --focus:#ffb84d; --font:"Segoe UI",system-ui,sans-serif; }
+* { box-sizing: border-box; }
+body { margin:0; padding:16px; background:var(--page); color:var(--text); font:14px/1.4 var(--font); }
+h1 { font-size:18px; margin:0 0 4px; color:var(--white); }
+.lead { margin:0 0 16px; color:var(--muted); max-width:60ch; }
+.rl { width:242px; background:#282828; border:1px solid #444; font-size:12px; }
+.tabs { display:flex; border-bottom:1px solid #444; }
+.tabs button { flex:1; padding:6px 0; font:11px var(--font); background:#1e1e1e; color:var(--muted); border:0; border-right:1px solid #333; cursor:pointer; }
+.tabs button.gear { flex:none; width:28px; font-size:13px; }
+.tabs button[aria-selected=true] { background:#282828; color:var(--white); box-shadow:inset 0 -2px var(--orange); }
+.tabs button:disabled { cursor:default; opacity:.55; }
+.body { padding:8px; }
+.hd { background:#1e1e1e; color:var(--orange); font-weight:600; padding:6px 8px; margin:0 0 6px; }
+h3 { margin:12px 0 4px; font-size:12px; color:var(--white); }
+.loc { margin:8px 0 0; font-weight:600; color:var(--orange); }
+.nav { color:#a5a5a5; font-size:11px; margin:1px 0 2px; }
+.opt { display:flex; gap:7px; align-items:center; padding:4px 1px; color:var(--white); }
+.opt input[type=checkbox] { width:16px; height:16px; accent-color:var(--orange); margin:0; flex:none; }
+.field { margin:8px 0; }
+.field label { display:block; color:var(--muted); margin-bottom:2px; }
+.field select { width:100%; font:inherit; color:var(--white); background:#3a3a3a; border:1px solid #555; border-radius:3px; padding:4px; }
+.card { display:flex; justify-content:space-between; align-items:center; background:#1e1e1e; border:1px solid #4d4d4d; padding:4px 6px; margin-bottom:3px; }
+.card b { color:var(--white); display:block; }
+.card small { color:#a5a5a5; }
+.chip { color:var(--good); font-weight:600; }
+.needs { background:#1e1e1e; border:1px solid #4d4d4d; padding:6px; }
+.needs b { color:var(--white); display:block; margin-bottom:3px; }
+.needs div { display:flex; justify-content:space-between; }
+.m { color:var(--muted); font-size:11px; margin:6px 0 0; }
+:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+</style>
+</head>
+<body>
+<h1>Cactus patches on herb runs</h1>
+<p class="lead">Change the options in the gear tab, then open the Herbs tab to see what your run looks like. Both cactus patches will start off switched off; they're on here so you can see them.</p>
+<div class="rl">
+  <div class="tabs">
+    <button disabled>XP</button><button disabled>Trees</button>
+    <button id="tHerbs">Herbs</button><button disabled>Supplies</button>
+    <button id="tGear" class="gear" aria-label="Settings" aria-selected="true">⚙</button>
+  </div>
+  <div class="body" id="gear">
+    <div class="hd">Cactus patches</div>
+    <label class="opt"><input type="checkbox" id="ak" checked>Al Kharid</label>
+    <label class="opt"><input type="checkbox" id="fg" checked>Farming Guild</label>
+    <div class="field"><label for="crop">What you grow</label>
+      <select id="crop"><option>Potato cactus</option><option>Cactus</option></select></div>
+    <div class="field"><label for="mode">When it's grown</label>
+      <select id="mode"><option value="pick">Pick it and leave it in</option><option value="replant">Pick it, dig it up, replant</option></select></div>
+    <label class="opt"><input type="checkbox" id="pay">Pay the gardener to protect it</label>
+    <p class="m">Cacti grow their spines or potato cacti back on their own, so "leave it in" means no replanting.</p>
+  </div>
+  <div class="body" id="herbs" hidden></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const nav = { "Al Kharid": "Duelling ring → Emir's Arena, run north", "Farming Guild": "Jewellery box → Farming Guild" };
+function render() {
+  const places = [];
+  if ($('fg').checked) places.push("Farming Guild");
+  if ($('ak').checked) places.push("Al Kharid");
+  const potato = $('crop').value === "Potato cactus";
+  const fruit = potato ? "potato cacti" : "cactus spines";
+  const replant = $('mode').value === "replant";
+  const pay = $('pay').checked && replant;
+  $('pay').disabled = !replant;
+  let h = '<h3>Patches</h3>';
+  h += '<div class="card"><span><b>Falador</b><small>Herb patch: Ranarr</small></span><span class="chip">Grown</span></div>';
+  places.forEach(p => h += `<div class="card"><span><b>${p} cactus</b><small>${$('crop').value}</small></span><span class="chip">Grown</span></div>`);
+  if (replant && places.length) {
+    h += '<h3></h3><div class="needs"><b>This run needs</b>';
+    h += `<div>${potato ? "Potato cactus seed" : "Cactus seed"}<span>${places.length}</span></div>`;
+    h += `<div>Compost<span>${places.length}</span></div>`;
+    h += '<div>Spade<span>1</span></div>';
+    if (pay) h += `<div>${potato ? "Snape grass" : "Cadava berries"}<span>${places.length * (potato ? 8 : 6)}</span></div>`;
+    h += '</div>';
+  }
+  h += '<h3>Run checklist</h3>';
+  h += '<div class="loc">Falador</div><div class="nav">Explorer\'s ring → cabbage patch, run north</div>';
+  ["Harvest Ranarr", "Plant Ranarr", "Compost"].forEach(s => h += `<label class="opt"><input type="checkbox">${s}</label>`);
+  places.forEach(p => {
+    h += `<div class="loc">${p} cactus</div><div class="nav">${nav[p]}</div>`;
+    const steps = ["Check health (first time only)", "Pick the " + fruit];
+    if (replant) { steps.push("Dig it up", "Plant " + $('crop').value.toLowerCase(), "Compost"); if (pay) steps.push("Pay " + (potato ? "8 snape grass" : "6 cadava berries")); }
+    steps.forEach(s => h += `<label class="opt"><input type="checkbox">${s}</label>`);
+  });
+  if (!places.length) h += '<p class="m">No cactus patches switched on. Turn one on in the gear tab.</p>';
+  h += '<h3>Profit: this run</h3><div class="needs">';
+  h += '<div>Ranarr picked<span>+61k</span></div>';
+  if (places.length) h += `<div>${potato ? "Potato cacti" : "Cactus spines"} picked (${places.length * (potato ? 6 : 3)})<span>+${potato ? places.length * 6 : places.length * 9}k</span></div>`;
+  h += `<div>Seeds<span>−${replant && places.length ? 41 : 34}k</span></div><div>Compost<span>−2k</span></div>`;
+  if (pay && places.length) h += '<div>Payments<span>−3k</span></div>';
+  h += '</div><p class="m">Example numbers. The plugin will use live prices.</p>';
+  $('herbs').innerHTML = h;
+}
+function show(gear) {
+  $('gear').hidden = !gear; $('herbs').hidden = gear;
+  $('tGear').setAttribute('aria-selected', gear); $('tHerbs').setAttribute('aria-selected', !gear);
+}
+$('tGear').onclick = () => show(true);
+$('tHerbs').onclick = () => show(false);
+['ak','fg','crop','mode','pay'].forEach(id => $(id).onchange = render);
+render();
+</script>
+</body>
+</html>

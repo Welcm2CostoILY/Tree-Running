@@ -1,6 +1,7 @@
 package com.treerunning;
 
 import com.treerunning.data.AllotmentType;
+import com.treerunning.data.CactusType;
 import com.treerunning.data.Compost;
 import com.treerunning.data.HerbType;
 import java.util.ArrayList;
@@ -171,6 +172,11 @@ final class SettingsCatalog
 		list.add(colour("colourCrystal", "Crystal tree patch", "Crystal tree", TreeRunningConfig.colourSection, c::colourCrystal));
 		list.add(colour("colourHespori", "Hespori patch", "The Hespori seed and patch", TreeRunningConfig.colourSection, c::colourHespori));
 		list.add(check("debugLog", "Debug log", "Writes what the plugin sees to RuneLite's client.log (lines starting with [Tree Running]), to help track down problems", TreeRunningConfig.debugSection, c::debugLog));
+		list.add(check("cactusAlKharid", "Al Kharid", "Include the Al Kharid cactus patch in herb runs", TreeRunningConfig.cactusSection, c::cactusAlKharid));
+		list.add(check("cactusFarmingGuild", "Farming Guild", "Include the Farming Guild cactus patch in herb runs", TreeRunningConfig.cactusSection, c::cactusFarmingGuild));
+		list.add(choice("cactusCrop", "What you grow", "What you plant in your cactus patches. Potato cactus grows in about 70 minutes, cactus in about 9 hours", TreeRunningConfig.cactusSection, CactusType.values(), c::cactusCrop));
+		list.add(choice("cactusMode", "When it's grown", "A cactus grows back after you pick it, so you can leave it in, or dig it up and replant it for the XP", TreeRunningConfig.cactusSection, TreeRunningConfig.CactusMode.values(), c::cactusMode));
+		list.add(check("payForCactus", "Pay to protect cactus patches", "Adds a payment step when you plant one, and the payment to bring with you", TreeRunningConfig.cactusSection, c::payForCactus));
 		return list;
 	}
 }

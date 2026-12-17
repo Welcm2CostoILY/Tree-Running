@@ -364,7 +364,7 @@ class TreeRunningPanel extends PluginPanel
 	void loadRouteEditor()
 	{
 		loadRouteEditor(plugin.getBankStops(), plugin.getRouteOrder(), plugin.getHerbOrder(), plugin.getTravelNotes(),
-			plugin.getHerbTravelNotes(), plugin::isPatchEnabled, plugin::isHerbEnabled);
+			plugin.getHerbTravelNotes(), plugin::isPatchEnabled, plugin::isHerbStopEnabled);
 	}
 
 	void loadRouteEditor(List<BankStop> stops, RouteOrder order, HerbOrder herbs, Map<RouteStep, String> travel,
@@ -977,7 +977,7 @@ class TreeRunningPanel extends PluginPanel
 		if (d.herbTasks.isEmpty())
 		{
 			herbTab.add(heading("No herb patches yet"));
-			herbTab.add(text("No herb patches turned on yet. Switch some on under Herb patches in the gear tab.", MUTED));
+			herbTab.add(text("No herb patches turned on yet. Switch some on under Herb patches or Cactus patches in the gear tab.", MUTED));
 			return;
 		}
 
@@ -990,7 +990,7 @@ class TreeRunningPanel extends PluginPanel
 		long allGrown = 0;
 		for (HerbTask task : d.herbTasks)
 		{
-			if (task.isAllotment())
+			if (!task.isHerb())
 			{
 				continue;
 			}
@@ -1052,7 +1052,7 @@ class TreeRunningPanel extends PluginPanel
 		{
 			if (!task.isDue())
 			{
-				growing.add(task.getLocation().getDisplayName() + (task.isAllotment() ? " " + task.getLabel().toLowerCase() : "")
+				growing.add(task.getLocation().getDisplayName() + (task.isHerb() ? "" : " " + task.getLabel().toLowerCase())
 					+ (task.getReadyAt() > 0 ? " (" + duration(task.getReadyAt() - now) + ")" : ""));
 				continue;
 			}
@@ -1069,7 +1069,7 @@ class TreeRunningPanel extends PluginPanel
 					herbTab.add(text(travel, ColorScheme.LIGHT_GRAY_COLOR));
 				}
 			}
-			if (task.isAllotment() || d.herbTasks.stream().anyMatch(t -> t.isAllotment() && t.getLocation() == task.getLocation() && t.isDue()))
+			if (!task.isHerb() || d.herbTasks.stream().anyMatch(t -> !t.isHerb() && t.getLocation() == task.getLocation() && t.isDue()))
 			{
 				// Only label the two when a location has both.
 				JLabel sub = small(task.getLabel(), ColorScheme.LIGHT_GRAY_COLOR);
@@ -1149,17 +1149,19 @@ class TreeRunningPanel extends PluginPanel
 			BorderFactory.createLineBorder(ColorScheme.MEDIUM_GRAY_COLOR), new EmptyBorder(3, 5, 3, 5)));
 		card.setAlignmentX(LEFT_ALIGNMENT);
 
-		String name = task.getLocation().getDisplayName() + (task.isAllotment() ? " " + task.getLabel().toLowerCase() : "");
+		String name = task.getLocation().getDisplayName() + (task.isCactus() ? " cactus" : task.isAllotment() ? " " + task.getLabel().toLowerCase() : "");
 		JPanel left = new JPanel(new GridLayout(2, 1));
 		left.setOpaque(false);
-		JLabel title = small(name + (task.getLocation().isDiseaseFree() && !task.isAllotment() ? "  DF" : ""), Color.WHITE);
+		JLabel title = small(name + (task.getLocation().isDiseaseFree() && task.isHerb() ? "  DF" : ""), Color.WHITE);
 		title.setFont(FontManager.getRunescapeBoldFont());
 		left.add(title);
 		Long est = d.herbEstimates.get(task.getKey());
-		left.add(small(task.isAllotment()
-			? (task.getPatchCount() > 1 ? task.getPatchCount() + " patches: " : "") + task.getPlantName()
-			: "Herb patch: " + task.getPlantName() + (est != null ? " · ≈ " + gp(est) : ""),
-			task.isAllotment() ? ColorScheme.LIGHT_GRAY_COLOR : HERB));
+		SeenPatch seenCactus = task.isCactus() ? d.seen.get(task.getKey()) : null;
+		String subtitle = task.isCactus()
+			? (seenCactus != null && !seenCactus.isWeeds() ? seenCactus.crop : task.getPlantName())
+			: task.isAllotment() ? (task.getPatchCount() > 1 ? task.getPatchCount() + " patches: " : "") + task.getPlantName()
+			: "Herb patch: " + task.getPlantName() + (est != null ? " · ≈ " + gp(est) : "");
+		left.add(small(subtitle, task.isHerb() ? HERB : ColorScheme.LIGHT_GRAY_COLOR));
 		card.add(left, BorderLayout.CENTER);
 
 		String chip;
@@ -1177,6 +1179,10 @@ class TreeRunningPanel extends PluginPanel
 			case DEAD:
 				chip = "Dead";
 				color = BAD;
+				break;
+			case CHECK_HEALTH:
+				chip = "Check health";
+				color = GOOD;
 				break;
 			case EMPTY:
 				chip = "Empty";

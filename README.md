@@ -43,6 +43,7 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 
 - **This run needs** at the top: seeds, compost and tools for the patches that are ready, and a reminder if your magic secateurs aren't with you.
 - **Patches**: every herb patch you've turned on, with its state (ready, diseased, dead, not seen yet) or time left, and the herb you chose for it. Allotments are one entry per location if you turn them on. DF marks disease-free patches.
+- **Cactus patches**: Al Kharid and the Farming Guild, off until you turn them on under Cactus patches in the gear tab. Grow cactus or potato cactus, and either pick it and leave it in, or dig it up and replant it each run. The spines or potato cacti you pick count toward your herb run profit.
 - **Run checklist**: harvest, compost, plant and pay for each patch, ticked as you do them. Planting, the last pick and curing or clearing tick from the patch itself, each pick from its Farming XP, and compost from the "You treat the herb patch with..." message.
 
 <img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/herb-profit.png" width="242" alt="Herb run profit and which herb pays best">

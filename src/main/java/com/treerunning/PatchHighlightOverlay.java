@@ -77,7 +77,7 @@ class PatchHighlightOverlay extends Overlay
 				for (String patch : task.getPatchKeys())
 				{
 					GameObject object = objects.get(patch);
-					if (object != null && !d.herbDone.contains(HerbTask.stepKey(patch, HerbTask.PLANT)))
+					if (object != null && !(task.isCactus() ? task.isFinished(d.herbDone) : d.herbDone.contains(HerbTask.stepKey(patch, HerbTask.PLANT))))
 					{
 						outlines.drawOutline(object, 2, HERB, 2);
 					}

@@ -9,28 +9,30 @@ import net.runelite.api.gameval.ItemID;
  */
 public enum CactusType
 {
-	POTATO_CACTUS("Potato cactus", "potato cacti", 64, 68, ItemID.POTATO_CACTUS_SEED, ItemID.CACTUS_POTATO,
+	POTATO_CACTUS("Potato cactus", "potato cacti", 64, 68, 5, ItemID.POTATO_CACTUS_SEED, ItemID.CACTUS_POTATO,
 		"Snape grass", ItemID.SNAPE_GRASS, 8),
-	CACTUS("Cactus", "cactus spines", 55, 25, ItemID.CACTUS_SEED, ItemID.CACTUS_SPINE,
+	CACTUS("Cactus", "cactus spines", 55, 25, 20, ItemID.CACTUS_SEED, ItemID.CACTUS_SPINE,
 		"Cadava berries", ItemID.CADAVABERRIES, 6);
 
 	private final String displayName;
 	private final String produceName;
 	private final int level;
 	private final double harvestXp;
+	private final int regrowMinutes;
 	private final int seedId;
 	private final int produceId;
 	private final String paymentName;
 	private final int paymentId;
 	private final int paymentQuantity;
 
-	CactusType(String displayName, String produceName, int level, double harvestXp, int seedId, int produceId,
-		String paymentName, int paymentId, int paymentQuantity)
+	CactusType(String displayName, String produceName, int level, double harvestXp, int regrowMinutes, int seedId,
+		int produceId, String paymentName, int paymentId, int paymentQuantity)
 	{
 		this.displayName = displayName;
 		this.produceName = produceName;
 		this.level = level;
 		this.harvestXp = harvestXp;
+		this.regrowMinutes = regrowMinutes;
 		this.seedId = seedId;
 		this.produceId = produceId;
 		this.paymentName = paymentName;
@@ -57,6 +59,12 @@ public enum CactusType
 	public double getHarvestXp()
 	{
 		return harvestXp;
+	}
+
+	/** How long an emptied cactus takes to grow something back. */
+	public int getRegrowMinutes()
+	{
+		return regrowMinutes;
 	}
 
 	public int getSeedId()

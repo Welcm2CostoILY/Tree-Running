@@ -143,6 +143,30 @@ public class CactusPlannerTest
 	}
 
 	@Test
+	public void pickedCleanAndLeftInDropsOffTheRun()
+	{
+		see(PatchCondition.GROWN, 0, NOW - 60_000L);
+		HerbTask task = HerbPlanner.buildTasks(settings(CactusType.POTATO_CACTUS, false, false), seen, NOW).get(0);
+		assertFalse(task.isDue());
+		assertTrue(task.getSteps().isEmpty());
+		assertEquals(NOW + 4 * 60_000L, task.getReadyAt());
+	}
+
+	@Test
+	public void comesBackOnceOneHasRegrown()
+	{
+		see(PatchCondition.GROWN, 0, NOW - 6 * 60_000L);
+		assertEquals(Collections.singletonList("Pick the potato cacti"), steps(settings(CactusType.POTATO_CACTUS, false, false)));
+	}
+
+	@Test
+	public void pickedCleanStillNeedsDiggingUpWhenReplanting()
+	{
+		see(PatchCondition.GROWN, 0, NOW - 60_000L);
+		assertTrue(steps(settings(CactusType.POTATO_CACTUS, true, false)).contains("Dig it up"));
+	}
+
+	@Test
 	public void readsTheCactusVarbit()
 	{
 		check(8, PatchCondition.GROWING, 0, "Cactus");

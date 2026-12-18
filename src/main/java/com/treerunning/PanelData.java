@@ -186,7 +186,7 @@ final class PanelData
 		int n = 0;
 		for (HerbTask t : herbTasks)
 		{
-			if (t.isDue())
+			if (t.isDue() || workedThisRun(t))
 			{
 				n++;
 			}
@@ -194,12 +194,28 @@ final class PanelData
 		return n;
 	}
 
+	/** Whether anything was done here this run. A patch you've finished is usually no longer due. */
+	private boolean workedThisRun(HerbTask t)
+	{
+		for (String key : t.getPatchKeys())
+		{
+			for (String step : herbDone)
+			{
+				if (step.startsWith(key + "|"))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	int herbPlantedCount()
 	{
 		int n = 0;
 		for (HerbTask t : herbTasks)
 		{
-			if (t.isDue() && t.isFinished(herbDone))
+			if ((t.isDue() || workedThisRun(t)) && t.isFinished(herbDone))
 			{
 				n++;
 			}

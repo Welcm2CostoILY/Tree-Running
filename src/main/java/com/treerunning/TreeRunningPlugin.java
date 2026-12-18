@@ -232,6 +232,8 @@ public class TreeRunningPlugin extends Plugin
 	private int compostTargetTick = -100;
 	/** Which patch was picked in the gardener's dialogue (RuneLite's PaymentTracker), or -1. */
 	private int lastSelectedOption = -1;
+	/** The tick spines or potato cacti last landed in your inventory, so their XP is matched to them. */
+	private int lastCactusPickTick = -10;
 
 	/** Patch objects and gardeners in the loaded scene, for highlighting. */
 	private final Map<String, GameObject> patchObjects = new HashMap<>();
@@ -290,6 +292,10 @@ public class TreeRunningPlugin extends Plugin
 		{
 			trackedItems.add(crop.getSeedId());
 			trackedItems.add(crop.getPaymentId());
+		}
+		for (CactusType crop : CactusType.values())
+		{
+			trackedItems.add(crop.getProduceId());
 		}
 		trackedItems.add(ItemID.BUCKET_ULTRACOMPOST);
 		trackedItems.add(ItemID.BUCKET_SUPERCOMPOST);
@@ -586,6 +592,10 @@ public class TreeRunningPlugin extends Plugin
 				{
 					saveState();
 				}
+			}
+			if (!isBankOpen())
+			{
+				countCactusPicks(now, tick);
 			}
 			inventory = now;
 			refresh();
@@ -919,10 +929,51 @@ public class TreeRunningPlugin extends Plugin
 			+ (r.getCondition() == PatchCondition.GROWING ? " " + (r.getStage() + 1) + "/" + r.getStages() : "");
 	}
 
+	/**
+	 * Cactus spines and potato cacti are counted as they land in your inventory at a grown cactus
+	 * patch. The patch itself only changes on some picks, so it can't be counted from that.
+	 */
+	private void countCactusPicks(Map<Integer, Integer> now, int tick)
+	{
+		for (TrackedPatch patch : TrackedPatch.ALL)
+		{
+			PatchReading r = patch.type == TrackedPatch.Type.CACTUS ? currentReading.get(patch.key) : null;
+			// Not just after arriving: the first inventory update after logging in isn't a pick.
+			if (r == null || r.getCondition() != PatchCondition.GROWN
+				|| tick - arrivedAt.getOrDefault(patch.key, tick) <= ARRIVAL_SETTLE_TICKS)
+			{
+				continue;
+			}
+			CactusType crop = CactusType.byCropName(r.getCrop());
+			if (crop == null)
+			{
+				continue;
+			}
+			int picked = now.getOrDefault(crop.getProduceId(), 0) - inventory.getOrDefault(crop.getProduceId(), 0);
+			if (picked <= 0)
+			{
+				continue;
+			}
+			startHerbRunIfNeeded();
+			state.herbPicked += picked;
+			state.herbValue += (long) picked * price(crop.getProduceId());
+			state.herbLastTickAt = System.currentTimeMillis();
+			lastCactusPickTick = tick;
+			herbLastMatch = "Picked " + picked + " " + crop.getProduceName() + " at " + patch.name();
+			debug.log(tick, "  " + herbLastMatch);
+			saveState();
+		}
+	}
+
 	// ------------------------------------------------------------------ matching XP to patches
 
 	private boolean matchAction(int xpTick, int delta)
 	{
+		if (Math.abs(lastCactusPickTick - xpTick) <= 1)
+		{
+			state.herbXp += delta;
+			return true;
+		}
 		Set<String> skip = new HashSet<>();
 		for (PatchLocation location : PatchLocation.values())
 		{
@@ -1255,8 +1306,8 @@ public class TreeRunningPlugin extends Plugin
 	}
 
 	/**
-	 * A cactus patch changing in front of you, other than a planting. The varbit says how many spines
-	 * or potato cacti are on it, so each one that comes off is a pick.
+	 * A cactus patch changing in front of you, other than a planting. Picks are counted from the
+	 * inventory (countCactusPicks); this only ticks off the steps.
 	 */
 	private boolean onCactusChanged(TrackedPatch patch, PatchReading before, PatchReading after, int tick)
 	{
@@ -1270,24 +1321,13 @@ public class TreeRunningPlugin extends Plugin
 		}
 		else if (was == PatchCondition.GROWN && now == PatchCondition.GROWN)
 		{
-			int picked = before.getStage() - after.getStage();
-			CactusType crop = CactusType.byCropName(after.getCrop());
-			if (picked <= 0 || crop == null)
+			// The stage is how much is left on it; the picks themselves are counted from the inventory.
+			if (after.getStage() != 0 || before.getStage() == 0)
 			{
-				// Growing one back.
 				return false;
 			}
-			startHerbRunIfNeeded();
-			state.herbPicked += picked;
-			state.herbValue += (long) picked * price(crop.getProduceId());
-			state.herbLastTickAt = System.currentTimeMillis();
-			herbLastMatch = "Picked " + picked + " " + crop.getProduceName() + " at " + patch.name();
-			if (after.getStage() == 0)
-			{
-				state.herbDone.add(HerbTask.stepKey(patch.key, HerbTask.HARVEST));
-			}
-			debug.log(tick, "  " + herbLastMatch);
-			return true;
+			done = HerbTask.HARVEST;
+			herbLastMatch = "Picked " + patch.name() + " clean";
 		}
 		else if (was == PatchCondition.DISEASED && (now == PatchCondition.GROWING || now == PatchCondition.CHECK_HEALTH))
 		{

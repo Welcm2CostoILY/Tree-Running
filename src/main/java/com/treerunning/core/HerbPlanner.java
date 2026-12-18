@@ -64,6 +64,16 @@ public final class HerbPlanner
 		long readyAt = condition == PatchCondition.GROWING ? s.readyBy() : 0;
 		CactusType growing = s == null || s.crop == null ? null : CactusType.byCropName(s.crop);
 		CactusType pick = growing != null ? growing : settings.cactusCrop;
+		// Picked bare and left in: there's nothing to come back for until it grows one back.
+		if (!settings.replantCactus && s != null && s.condition == PatchCondition.GROWN && s.stage == 0)
+		{
+			long regrown = s.seenAt + pick.getRegrowMinutes() * 60_000L;
+			if (now < regrown)
+			{
+				condition = PatchCondition.GROWING;
+				readyAt = regrown;
+			}
+		}
 		// A cactus that has just finished growing needs its health checked before it can be picked.
 		boolean check = condition == PatchCondition.CHECK_HEALTH
 			|| condition == PatchCondition.GROWN && s != null && s.condition == PatchCondition.GROWING;

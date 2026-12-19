@@ -10,6 +10,7 @@ import com.treerunning.core.RunNeeds;
 import com.treerunning.core.RunRecord;
 import com.treerunning.core.RunTask;
 import com.treerunning.core.SeenPatch;
+import com.treerunning.core.SeedStock;
 import com.treerunning.core.SupplyCalculator;
 import com.treerunning.core.XpTable;
 import com.treerunning.data.CropType;
@@ -1436,7 +1437,7 @@ class TreeRunningPanel extends PluginPanel
 		suppliesTab.add(Box.createVerticalStrut(4));
 
 		JPanel grid = supplyGrid();
-		addSupplyRow(grid, "Item", "Have", "Need", "GE ea", ColorScheme.LIGHT_GRAY_COLOR, ColorScheme.LIGHT_GRAY_COLOR);
+		addSupplyRow(grid, "Item", "Ready", "Need", "GE ea", ColorScheme.LIGHT_GRAY_COLOR, ColorScheme.LIGHT_GRAY_COLOR);
 		boolean paymentsStarted = false;
 		int shortItems = 0;
 		for (SupplyCalculator.SupplyLine line : d.supplies)
@@ -1453,9 +1454,15 @@ class TreeRunningPanel extends PluginPanel
 			{
 				shortItems++;
 			}
+			// Yellow: enough once the seeds are potted.
+			Color colour = line.getShort() > 0 ? BAD : line.getHave() < line.getNeed() ? WARN : GOOD;
 			addSupplyRow(grid, line.getName(), NUM.format(line.getHave()), NUM.format(line.getNeed()),
-				line.getPriceEach() > 0 ? compact(line.getPriceEach()) : "–",
-				line.getShort() > 0 ? BAD : GOOD, Color.WHITE);
+				line.getPriceEach() > 0 ? compact(line.getPriceEach()) : "–", colour, Color.WHITE);
+			String detail = supplyDetail(line);
+			if (!detail.isEmpty())
+			{
+				addSupplyDetail(grid, detail);
+			}
 		}
 		suppliesTab.add(grid);
 
@@ -1467,6 +1474,55 @@ class TreeRunningPanel extends PluginPanel
 		{
 			suppliesTab.add(row("Cost to buy what's short", compact(cost) + " gp"));
 		}
+		buildSeedStock(d);
+	}
+
+	/** "1 in seed vault · +3 seeds", or nothing. */
+	private static String supplyDetail(SupplyCalculator.SupplyLine line)
+	{
+		List<String> parts = new ArrayList<>();
+		if (line.getInVault() > 0)
+		{
+			parts.add(NUM.format(line.getInVault()) + " in seed vault");
+		}
+		if (line.getSeeds() > 0)
+		{
+			parts.add("+" + NUM.format(line.getSeeds()) + (line.getSeeds() == 1 ? " seed" : " seeds"));
+		}
+		if (line.getSeedlings() > 0)
+		{
+			parts.add("+" + NUM.format(line.getSeedlings()) + (line.getSeedlings() == 1 ? " seedling" : " seedlings"));
+		}
+		return String.join(" · ", parts);
+	}
+
+	private void buildSeedStock(PanelData d)
+	{
+		suppliesTab.add(Box.createVerticalStrut(8));
+		suppliesTab.add(heading("Herb run seeds"));
+		if (d.seedStock.isEmpty())
+		{
+			suppliesTab.add(text("No herb or snape grass seeds seen yet. Open your bank and seed vault.", MUTED));
+			return;
+		}
+		JPanel grid = supplyGrid();
+		addSeedRow(grid, "Seed", "Have", "Profit", ColorScheme.LIGHT_GRAY_COLOR, ColorScheme.LIGHT_GRAY_COLOR);
+		long total = 0;
+		for (SeedStock.Row seed : d.seedStock)
+		{
+			Long profit = seed.getProfit();
+			total += profit == null ? 0 : profit;
+			addSeedRow(grid, seed.getName(), NUM.format(seed.getCount()), profit == null ? "–" : gp(profit), Color.WHITE,
+				profit == null ? MUTED : profitColour(profit));
+		}
+		addSeedRow(grid, "Total", "", gp(total), Color.WHITE, profitColour(total));
+		suppliesTab.add(grid);
+		suppliesTab.add(text("Roughly what planting them all would earn.", MUTED));
+	}
+
+	private static Color profitColour(long profit)
+	{
+		return profit > 0 ? GOOD : profit < 0 ? BAD : MUTED;
 	}
 
 	private static JPanel supplyGrid()
@@ -1503,7 +1559,7 @@ class TreeRunningPanel extends PluginPanel
 	private static void addSupplyRow(JPanel grid, String name, String have, String need, String price, Color haveColor, Color needColor)
 	{
 		GridBagConstraints c = new GridBagConstraints();
-		c.gridy = grid.getComponentCount() / 4;
+		c.gridy = nextRow(grid);
 		c.fill = GridBagConstraints.HORIZONTAL;
 		c.insets = new Insets(1, 0, 0, 4);
 		c.gridx = 0;
@@ -1518,6 +1574,46 @@ class TreeRunningPanel extends PluginPanel
 		c.insets = new Insets(1, 0, 0, 0);
 		grid.add(fixed(price, MUTED, 40), c);
 		grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, grid.getPreferredSize().height));
+	}
+
+	/** A grey line under a supply row, across all its columns. */
+	private static void addSupplyDetail(JPanel grid, String detail)
+	{
+		GridBagConstraints c = new GridBagConstraints();
+		c.gridy = nextRow(grid);
+		c.gridx = 0;
+		c.gridwidth = 4;
+		c.fill = GridBagConstraints.HORIZONTAL;
+		c.insets = new Insets(0, 8, 2, 0);
+		grid.add(small(detail, MUTED), c);
+		grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, grid.getPreferredSize().height));
+	}
+
+	private static void addSeedRow(JPanel grid, String name, String have, String profit, Color haveColor, Color profitColor)
+	{
+		GridBagConstraints c = new GridBagConstraints();
+		c.gridy = nextRow(grid);
+		c.fill = GridBagConstraints.HORIZONTAL;
+		c.insets = new Insets(1, 0, 0, 4);
+		c.gridx = 0;
+		c.weightx = 1;
+		grid.add(small(name, ColorScheme.LIGHT_GRAY_COLOR), c);
+		c.weightx = 0;
+		c.gridx = 1;
+		grid.add(fixed(have, haveColor, 40), c);
+		c.gridx = 2;
+		c.insets = new Insets(1, 0, 0, 0);
+		grid.add(fixed(profit, profitColor, 56), c);
+		grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, grid.getPreferredSize().height));
+	}
+
+	/** Counts the rows added to a grid, since rows don't all have the same number of cells. */
+	private static int nextRow(JPanel grid)
+	{
+		Object rows = grid.getClientProperty("rows");
+		int row = rows == null ? 0 : (Integer) rows;
+		grid.putClientProperty("rows", row + 1);
+		return row;
 	}
 
 	// ------------------------------------------------------------------ formatting

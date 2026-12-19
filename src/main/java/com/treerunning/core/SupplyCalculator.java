@@ -25,17 +25,23 @@ public final class SupplyCalculator
 		private final int need;
 		private final int have;
 		private final long priceEach;
+		private final int inVault;
+		private final int seeds;
+		private final int seedlings;
 
-		SupplyLine(String name, boolean payment, int need, int have, long priceEach)
+		SupplyLine(String name, boolean payment, int need, int have, long priceEach, int inVault, int seeds, int seedlings)
 		{
 			this.name = name;
 			this.payment = payment;
 			this.need = need;
 			this.have = have;
 			this.priceEach = priceEach;
+			this.inVault = inVault;
+			this.seeds = seeds;
+			this.seedlings = seedlings;
 		}
 
-		/** For crops: the crop name (seeds + seedlings + saplings). For payments: the item name. */
+		/** For crops: the crop name. For payments: the item name. */
 		public String getName()
 		{
 			return name;
@@ -51,14 +57,34 @@ public final class SupplyCalculator
 			return need;
 		}
 
+		/** What you can use now: saplings (seeds for Hespori), or the payment item. */
 		public int getHave()
 		{
 			return have;
 		}
 
+		/** How many of {@link #getHave} are in the seed vault. */
+		public int getInVault()
+		{
+			return inVault;
+		}
+
+		/** Seeds not yet potted. */
+		public int getSeeds()
+		{
+			return seeds;
+		}
+
+		/** Seedlings not yet grown into saplings. */
+		public int getSeedlings()
+		{
+			return seedlings;
+		}
+
+		/** How many you'd still be short after potting every seed you own. */
 		public int getShort()
 		{
-			return Math.max(0, need - have);
+			return Math.max(0, need - have - seeds - seedlings);
 		}
 
 		/** GE price of one (the seed, for crops). 0 when it can't be traded or has no price. */
@@ -77,9 +103,11 @@ public final class SupplyCalculator
 	/**
 	 * @param plantings how many of each crop the remaining runs plant
 	 * @param haveById  how many of an unnoted item ID you own (noted copies included)
+	 * @param vaultById how many of those are in the seed vault
 	 * @param priceById GE price of one of an item ID (0 if unknown)
 	 */
-	public static List<SupplyLine> compute(Map<CropType, Integer> plantings, IntUnaryOperator haveById, IntToLongFunction priceById)
+	public static List<SupplyLine> compute(Map<CropType, Integer> plantings, IntUnaryOperator haveById,
+		IntUnaryOperator vaultById, IntToLongFunction priceById)
 	{
 		List<SupplyLine> crops = new ArrayList<>();
 		Map<Integer, String> paymentNames = new LinkedHashMap<>();
@@ -94,17 +122,24 @@ public final class SupplyCalculator
 				continue;
 			}
 
-			int have = 0;
-			for (int id : crop.getStockItemIds())
+			// Only what you can plant now counts as "have"; seeds still need potting.
+			int planted = crop.getPlantedItem().getId();
+			int seeds = 0;
+			int seedlings = 0;
+			if (crop.getSapling() != null)
 			{
-				if (id >= 0)
+				seeds = haveById.applyAsInt(crop.getSeed().getId());
+				for (int id : crop.getStockItemIds())
 				{
-					have += haveById.applyAsInt(id);
+					if (id >= 0 && id != planted && id != crop.getSeed().getId())
+					{
+						seedlings += haveById.applyAsInt(id);
+					}
 				}
 			}
-			// Crop rows count seeds, seedlings and saplings together.
 			String label = crop.getSapling() != null ? crop.getDisplayName() : crop.getSeed().getName();
-			crops.add(new SupplyLine(label, false, count, have, Math.max(0, priceById.applyAsLong(crop.getSeed().getId()))));
+			crops.add(new SupplyLine(label, false, count, haveById.applyAsInt(planted),
+				Math.max(0, priceById.applyAsLong(crop.getSeed().getId())), vaultById.applyAsInt(planted), seeds, seedlings));
 
 			if (crop.getPayment() != null)
 			{
@@ -119,7 +154,7 @@ public final class SupplyCalculator
 		{
 			int id = entry.getKey();
 			lines.add(new SupplyLine(paymentNames.get(id), true, entry.getValue(), haveById.applyAsInt(id),
-				Math.max(0, priceById.applyAsLong(id))));
+				Math.max(0, priceById.applyAsLong(id)), 0, 0, 0));
 		}
 		return lines;
 	}

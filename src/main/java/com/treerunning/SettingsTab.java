@@ -49,6 +49,7 @@ final class SettingsTab
 {
 	/** What the latest update added, newest first. Edit this list when you release. */
 	static final List<String> NEWEST = Arrays.asList(
+		"The Supplies tab now counts only saplings you're ready to plant, and lists your herb and snape grass seeds with what they could earn",
 		"Run history now shows profit in green and losses in red",
 		"Cactus patches can join your herb runs, and what you pick counts toward your profit",
 		"All your settings now live right here, under the gear",
@@ -65,7 +66,7 @@ final class SettingsTab
 		{"Ticking patches", "A tree patch ticks off once you've checked its health (if it needed it), cleared it, planted it and paid for it. Opening your bank ticks off the next bank stop."},
 		{"Finish run", "Press Finish run when you're done. It saves your XP, run time, profit and growth timers."},
 		{"Profit", "Harvests are valued at today's prices, minus what you spent on seeds, compost and payments. Tree runs count the fruit, logs and bark you pick against each sapling and payment."},
-		{"Supplies", "\"Have\" is what's in your bank, the Farming Guild seed vault and your inventory, as of the last time you opened each. Crops count seeds, seedlings and saplings together."},
+		{"Supplies", "\"Ready\" is the saplings in your bank, the Farming Guild seed vault and your inventory, as of the last time you opened each. Seeds you still need to pot are listed underneath, and yellow means you have enough once they're potted. Seeds in a seed box aren't counted."},
 		{"Prices", "They come from the OSRS Wiki, kept up to date by RuneLite. Hespori seeds can't be traded."},
 		{"Disease-free (DF)", "A DF herb patch can't get diseased, so put your most valuable seeds there."},
 		{"Ready times", "Hardwood and Hespori timers start out wide and get more accurate as you do more runs."},

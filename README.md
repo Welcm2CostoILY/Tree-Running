@@ -55,8 +55,9 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 
 <img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/supplies.png" width="242" alt="Supplies tab">
 
-- Seeds, saplings and protection payments for all the tree runs left to your goal, against your bank, the Farming Guild seed vault and your inventory, with live OSRS Wiki prices.
-- Items you're short of are in red, with the cost to buy what's short.
+- Saplings and protection payments for all the tree runs left to your goal, against your bank, the Farming Guild seed vault and your inventory, with live OSRS Wiki prices.
+- Seeds you still need to pot are listed under each crop. Yellow means you have enough once they're potted; items you're short of are in red, with the cost to buy what's short.
+- **Herb run seeds**: your herb and snape grass seeds, with a rough figure for what planting them all would earn.
 
 ## In game
 

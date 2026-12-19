@@ -389,6 +389,43 @@ public final class HerbPlanner
 		return Math.pow(1.0 - perCycle, 3);
 	}
 
+	/**
+	 * Snape grass picked from a grown allotment on average, from the OSRS Wiki: harvest lives ÷
+	 * (1 − chance to save), where the chance runs from 149/256 at level 1 to 196/256 at 99. Magic
+	 * secateurs add 10%; the farming cape and diaries don't apply to allotments.
+	 */
+	public static double snapeGrassYield(HerbSettings settings, boolean secateurs)
+	{
+		int level = settings.farmingLevel;
+		double base = Math.floor(148 * (99.0 - level) / 98.0 + 195 * (level - 1.0) / 98.0 + 0.5);
+		double save = Math.floor(base * (secateurs ? 1.10 : 1.0) + 1.0) / 256.0;
+		return settings.compost.getHarvestLives() / (1.0 - save);
+	}
+
+	/**
+	 * Rough profit from one patch of snape grass: what you'd pick at its price, less three seeds,
+	 * compost, and the gardener if you pay for snape grass. Unprotected patches are assumed to
+	 * die about as often as herb patches.
+	 */
+	public static double snapeGrassProfit(HerbSettings settings, boolean secateurs, ToLongFunction<Integer> price)
+	{
+		AllotmentType crop = AllotmentType.SNAPE_GRASS;
+		boolean paid = settings.payForAllotments && settings.allotmentCrop == crop;
+		double alive = paid ? 1.0 : survival(HerbLocation.ARDOUGNE, settings);
+		double value = snapeGrassYield(settings, secateurs) * alive * price.applyAsLong(crop.getProduceId());
+		double cost = settings.compost.getItemId() > 0
+			? price.applyAsLong(settings.compost.getItemId()) * settings.compost.getBucketsPerUse() : 0;
+		if (settings.countSeeds)
+		{
+			cost += AllotmentType.SEEDS_PER_PATCH * price.applyAsLong(crop.getSeedId());
+		}
+		if (paid)
+		{
+			cost += (double) crop.getPaymentQuantity() * price.applyAsLong(crop.getPaymentId());
+		}
+		return value - cost;
+	}
+
 	/** Estimated profit and XP for one herb in one patch. */
 	public static final class Estimate
 	{

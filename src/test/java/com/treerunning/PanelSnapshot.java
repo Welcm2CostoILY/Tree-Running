@@ -76,6 +76,8 @@ public class PanelSnapshot
 		have.put(CropType.YEW.getSapling().getId(), 60);
 		have.put(CropType.PAPAYA.getSeed().getId(), 400);
 		have.put(CropType.YEW.getPayment().getId(), 1200);
+		have.put(CropType.PAPAYA.getSapling().getId(), 3);
+		have.put(CropType.IRONWOOD.getSapling().getId(), 4);
 		Map<Integer, Long> price = new HashMap<>();
 		price.put(CropType.YEW.getSeed().getId(), 12_655L);
 		price.put(CropType.PAPAYA.getSeed().getId(), 1_046L);
@@ -114,7 +116,8 @@ public class PanelSnapshot
 		travel.put(RouteStep.CATHERBY, "Catherby teleport tab, walk east");
 		data.travel = travel;
 		data.supplies = SupplyCalculator.compute(XpProjection.forRuns(xp, planned.getRuns(), settings).getPlantings(),
-			id -> have.getOrDefault(id, 0), id -> price.getOrDefault(id, 0L));
+			id -> have.getOrDefault(id, 0), id -> id == CropType.YEW.getSapling().getId() ? 1 : 0,
+			id -> price.getOrDefault(id, 0L));
 		data.bankSeenAt = System.currentTimeMillis() - 2 * 3_600_000L;
 		data.slots = 27;
 		Set<String> paid = new HashSet<>();
@@ -167,6 +170,15 @@ public class PanelSnapshot
 		herbPrice.put(HerbType.TOADFLAX.getSeedId(), 3_000L);
 		herbPrice.put(HerbType.TOADFLAX.getHerbId(), 2_500L);
 		herbPrice.put(21483, 1_200L);
+		Map<Integer, Integer> seeds = new HashMap<>();
+		seeds.put(HerbType.RANARR.getSeedId(), 59);
+		seeds.put(HerbType.TOADFLAX.getSeedId(), 65);
+		seeds.put(HerbType.SNAPDRAGON.getSeedId(), 44);
+		seeds.put(HerbType.TORSTOL.getSeedId(), 12);
+		seeds.put(AllotmentType.SNAPE_GRASS.getSeedId(), 19);
+		herbPrice.put(AllotmentType.SNAPE_GRASS.getProduceId(), 400L);
+		data.seedStock = com.treerunning.core.SeedStock.compute(herbSettings, true, id -> seeds.getOrDefault(id, 0),
+			id -> herbPrice.getOrDefault(id, 0L));
 		data.herbTasks = HerbPlanner.buildTasks(herbSettings, seen, now);
 		Set<String> herbDone = new HashSet<>();
 		herbDone.add(HerbTask.stepKey(HerbTask.keyFor(HerbLocation.FARMING_GUILD, -1), HerbTask.HARVEST));

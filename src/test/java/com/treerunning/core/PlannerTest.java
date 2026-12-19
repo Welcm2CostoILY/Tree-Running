@@ -153,7 +153,7 @@ public class PlannerTest
 		Map<CropType, Integer> plantings = new EnumMap<>(CropType.class);
 		plantings.put(CropType.MAGIC, 10);
 		plantings.put(CropType.DRAGONFRUIT, 4);
-		List<SupplyCalculator.SupplyLine> lines = SupplyCalculator.compute(plantings, id -> 5, id -> 100);
+		List<SupplyCalculator.SupplyLine> lines = SupplyCalculator.compute(plantings, id -> 5, id -> 1, id -> 100);
 
 		SupplyCalculator.SupplyLine coconuts = lines.stream().filter(l -> l.getName().equals("Coconut")).findFirst().get();
 		assertEquals(10 * 25 + 4 * 15, coconuts.getNeed());
@@ -161,8 +161,11 @@ public class PlannerTest
 
 		SupplyCalculator.SupplyLine magic = lines.stream().filter(l -> l.getName().equals("Magic")).findFirst().get();
 		assertEquals(10, magic.getNeed());
-		// seed + 2 seedling stages + sapling, 5 of each
-		assertEquals(20, magic.getHave());
+		// Only the 5 saplings are ready; the seeds and both seedling stages are listed apart.
+		assertEquals(5, magic.getHave());
+		assertEquals(1, magic.getInVault());
+		assertEquals(5, magic.getSeeds());
+		assertEquals(10, magic.getSeedlings());
 		assertEquals(0, magic.getShort());
 		// Prices: the seed for crop rows, the item for payments.
 		assertEquals(100, magic.getPriceEach());

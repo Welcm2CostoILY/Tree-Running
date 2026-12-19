@@ -7,6 +7,7 @@ import com.treerunning.core.Route;
 import com.treerunning.core.RouteItem;
 import com.treerunning.core.RunNeeds;
 import com.treerunning.core.RunRecord;
+import com.treerunning.core.SeedStock;
 import com.treerunning.core.RunTask;
 import com.treerunning.core.SeenPatch;
 import com.treerunning.core.SupplyCalculator;
@@ -69,6 +70,7 @@ final class PanelData
 	Map<RouteStep, List<HerbTask>> onTheWay = Collections.emptyMap();
 
 	List<SupplyCalculator.SupplyLine> supplies = Collections.emptyList();
+	List<SeedStock.Row> seedStock = Collections.emptyList();
 	long bankSeenAt;
 	long vaultSeenAt;
 	List<RunRecord> runs = Collections.emptyList();

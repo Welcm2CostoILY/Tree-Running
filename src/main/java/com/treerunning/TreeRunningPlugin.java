@@ -10,6 +10,8 @@ import com.treerunning.core.HerbPlanner;
 import com.treerunning.core.HerbSettings;
 import com.treerunning.core.HerbTask;
 import com.treerunning.core.InventoryFit;
+import com.treerunning.core.ItemTally;
+import com.treerunning.core.SeedStock;
 import com.treerunning.core.PlanSettings;
 import com.treerunning.core.Route;
 import com.treerunning.core.RouteItem;
@@ -50,6 +52,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -619,6 +622,7 @@ public class TreeRunningPlugin extends Plugin
 		}
 		else if (containerId == InventoryID.SEED_VAULT)
 		{
+			logVaultSaplings(event.getItemContainer());
 			state.vault = countTracked(event.getItemContainer());
 			state.vaultSeenAt = System.currentTimeMillis();
 			saveState();
@@ -2461,9 +2465,9 @@ public class TreeRunningPlugin extends Plugin
 		Map<Integer, Integer> bank = state.bank;
 		Map<Integer, Integer> vault = state.vault;
 		Map<Integer, Integer> inv = inventory;
-		List<SupplyCalculator.SupplyLine> supplies = SupplyCalculator.compute(plantings,
-			id -> bank.getOrDefault(id, 0) + vault.getOrDefault(id, 0) + inv.getOrDefault(id, 0),
-			id -> itemManager.getItemPriceWithSource(id, true));
+		IntUnaryOperator owned = id -> bank.getOrDefault(id, 0) + vault.getOrDefault(id, 0) + inv.getOrDefault(id, 0);
+		List<SupplyCalculator.SupplyLine> supplies = SupplyCalculator.compute(plantings, owned,
+			id -> vault.getOrDefault(id, 0), id -> itemManager.getItemPriceWithSource(id, true));
 
 		List<RunTask> tasks = currentTasks(settings);
 		// What you harvest was planted on an earlier run, so count every crop's produce, not just
@@ -2497,6 +2501,8 @@ public class TreeRunningPlugin extends Plugin
 		d.slots = InventoryFit.slotsFor(d.items, d.done);
 		d.overflow = InventoryFit.check(d.items, d.done);
 		d.supplies = supplies;
+		d.seedStock = SeedStock.compute(herbSettings, config.magicSecateurs(), owned,
+			id -> itemManager.getItemPriceWithSource(id, true));
 		d.bankSeenAt = state.bankSeenAt;
 		d.vaultSeenAt = state.vaultSeenAt;
 		d.runs = new ArrayList<>(state.runs);
@@ -2712,24 +2718,41 @@ public class TreeRunningPlugin extends Plugin
 
 	private Map<Integer, Integer> countTracked(ItemContainer container)
 	{
-		Map<Integer, Integer> counts = new HashMap<>();
+		Item[] items = container == null ? new Item[0] : container.getItems();
+		int[] ids = new int[items.length];
+		int[] quantities = new int[items.length];
+		for (int i = 0; i < items.length; i++)
+		{
+			ids[i] = items[i].getId();
+			quantities[i] = items[i].getQuantity();
+		}
+		return ItemTally.count(ids, quantities, this::isPlaceholder, itemManager::canonicalize, trackedItems::contains);
+	}
+
+	private boolean isPlaceholder(int id)
+	{
+		return itemManager.getItemComposition(id).getPlaceholderTemplateId() != -1;
+	}
+
+	/** For the debug log: what the seed vault reports for each sapling, to check counts against. */
+	private void logVaultSaplings(ItemContainer container)
+	{
 		if (container == null)
 		{
-			return counts;
+			return;
 		}
 		for (Item item : container.getItems())
 		{
-			if (item.getId() <= 0)
+			if (item.getId() > 0)
 			{
-				continue;
-			}
-			int id = itemManager.canonicalize(item.getId());
-			if (trackedItems.contains(id))
-			{
-				counts.merge(id, item.getQuantity(), Integer::sum);
+				CropType crop = plantedItemToCrop.get(itemManager.canonicalize(item.getId()));
+				if (crop != null)
+				{
+					debug.log(client.getTickCount(), "Seed vault: " + item.getQuantity() + "x " + crop.getPlantedItem().getName()
+						+ (isPlaceholder(item.getId()) ? " (empty placeholder, not counted)" : ""));
+				}
 			}
 		}
-		return counts;
 	}
 
 	private Map<Integer, Integer> countAll(ItemContainer container)

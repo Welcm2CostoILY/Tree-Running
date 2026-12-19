@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplies tab preview</title>
+<style>
+  body { margin: 0; padding: 14px; background: #1b1b1b; color: #c6c6c6; font: 13px/1.35 Verdana, sans-serif; }
+  .bar { display: flex; gap: 6px; max-width: 250px; margin: 0 auto 10px; }
+  button { flex: 1; padding: 8px; border: 1px solid #555; border-radius: 4px; background: #2b2b2b; color: #ddd; font: inherit; }
+  button.on { background: #dc8a00; border-color: #dc8a00; color: #111; font-weight: bold; }
+  .panel { max-width: 226px; margin: 0 auto; background: #282828; padding: 10px 12px 14px; }
+  h2 { margin: 12px 0 4px; font-size: 14px; color: #fff; }
+  h2:first-child { margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 1px 0; vertical-align: top; }
+  td.n { text-align: right; width: 44px; white-space: nowrap; color: #fff; }
+  td.name { color: #a5a5a5; }
+  tr.head td { color: #c6c6c6; }
+  tr.sub td { color: #7d7d7d; font-size: 11px; padding: 0 0 3px 8px; }
+  td.p { width: 60px !important; }
+  .good { color: #6fd34a !important; }
+  .warn { color: #e6c229 !important; }
+  .bad { color: #e8705f !important; }
+  .row { display: flex; justify-content: space-between; }
+  .row b { font-weight: normal; color: #fff; }
+  p { max-width: 250px; margin: 10px auto 0; color: #999; font-size: 12px; }
+  .hide { display: none; }
+  p.left { margin: 6px 0 2px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="bNow" onclick="show('now')">Now</button>
+  <button id="bNew" class="on" onclick="show('new')">New</button>
+</div>
+
+<div id="now" class="panel hide">
+  <h2>Needed for 41 runs</h2>
+  <div class="row"><span>Bank</span><b>just now</b></div>
+  <div class="row"><span>Seed vault</span><b>just now</b></div>
+  <table>
+    <tr class="head"><td>Item</td><td class="n">Have</td><td class="n">Need</td><td class="n">GE ea</td></tr>
+    <tr><td class="name">Yew</td><td class="n good">111</td><td class="n">82</td><td class="n">31k</td></tr>
+    <tr><td class="name">Magic</td><td class="n bad">3</td><td class="n">41</td><td class="n">105k</td></tr>
+    <tr><td class="name">Dragonfruit</td><td class="n bad">7</td><td class="n">41</td><td class="n">170k</td></tr>
+    <tr><td class="name">Ironwood</td><td class="n bad">5</td><td class="n">60</td><td class="n">24k</td></tr>
+  </table>
+</div>
+
+<div id="new" class="panel">
+  <h2>Needed for 41 runs</h2>
+  <div class="row"><span>Bank</span><b>just now</b></div>
+  <div class="row"><span>Seed vault</span><b>just now</b></div>
+  <table>
+    <tr class="head"><td>Item</td><td class="n">Ready</td><td class="n">Need</td><td class="n">GE ea</td></tr>
+    <tr><td class="name">Yew</td><td class="n good">108</td><td class="n">82</td><td class="n">31k</td></tr>
+    <tr class="sub"><td colspan="4">1 in seed vault · +3 seeds</td></tr>
+    <tr><td class="name">Magic</td><td class="n bad">2</td><td class="n">41</td><td class="n">105k</td></tr>
+    <tr class="sub"><td colspan="4">+1 seed</td></tr>
+    <tr><td class="name">Dragonfruit</td><td class="n bad">2</td><td class="n">41</td><td class="n">170k</td></tr>
+    <tr class="sub"><td colspan="4">1 in seed vault · +5 seeds</td></tr>
+    <tr><td class="name">Ironwood</td><td class="n bad">4</td><td class="n">60</td><td class="n">24k</td></tr>
+    <tr><td class="name">Teak</td><td class="n warn">0</td><td class="n">20</td><td class="n">90</td></tr>
+    <tr class="sub"><td colspan="4">+22 seeds</td></tr>
+  </table>
+
+  <h2>Payments</h2>
+  <table>
+    <tr><td class="name">Cactus spine</td><td class="n good">940</td><td class="n">820</td><td class="n">3.1k</td></tr>
+    <tr><td class="name">Coconut</td><td class="n bad">412</td><td class="n">1640</td><td class="n">1.4k</td></tr>
+  </table>
+
+  <p class="bad left">4 items short (shown in red).</p>
+  <div class="row"><span>Cost to buy what's short</span><b>12.8m gp</b></div>
+
+  <h2>Herb run seeds</h2>
+  <table>
+    <tr class="head"><td>Seed</td><td class="n">Have</td><td class="n p">Profit</td></tr>
+    <tr><td class="name">Ranarr</td><td class="n">59</td><td class="n p good">+2.6m</td></tr>
+    <tr><td class="name">Toadflax</td><td class="n">65</td><td class="n p good">+1.4m</td></tr>
+    <tr><td class="name">Snapdragon</td><td class="n">44</td><td class="n p good">+3.1m</td></tr>
+    <tr><td class="name">Torstol</td><td class="n">12</td><td class="n p good">+490k</td></tr>
+    <tr><td class="name">Snape grass</td><td class="n">19</td><td class="n p good">+110k</td></tr>
+    <tr><td>Total</td><td class="n"></td><td class="n p good">+7.7m</td></tr>
+  </table>
+</div>
+
+<p id="note">“Ready” counts saplings only. Grey lines show seeds you still need to pot. “Profit” is a rough guess at what planting all of those seeds would earn at today's prices, after compost and allowing for some patches dying. All numbers here are samples.</p>
+
+<script>
+  function show(which) {
+    for (const id of ['now', 'new']) {
+      document.getElementById(id).classList.toggle('hide', id !== which);
+    }
+    document.getElementById('bNow').classList.toggle('on', which === 'now');
+    document.getElementById('bNew').classList.toggle('on', which === 'new');
+  }
+</script>
+</body>
+</html>

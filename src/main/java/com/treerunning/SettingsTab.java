@@ -49,6 +49,7 @@ final class SettingsTab
 {
 	/** What the latest update added, newest first. Edit this list when you release. */
 	static final List<String> NEWEST = Arrays.asList(
+		"Run history now shows profit in green and losses in red",
 		"Cactus patches can join your herb runs, and what you pick counts toward your profit",
 		"All your settings now live right here, under the gear",
 		"Drag your route stops and herb patches into the order you like",

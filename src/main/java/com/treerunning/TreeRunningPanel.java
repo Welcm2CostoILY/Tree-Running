@@ -283,28 +283,32 @@ class TreeRunningPanel extends PluginPanel
 			}
 			long ms = run.durationMs();
 			long best = RunRecord.bestTime(runs, run.patches);
-			StringBuilder second = new StringBuilder();
-			if (ms > 0)
-			{
-				second.append(duration(ms)).append(ms == best ? " (best)" : "");
-			}
+			// The second line is in three parts, so only the profit or loss is coloured.
+			String before = ms > 0 ? duration(ms) + (ms == best ? " (best)" : "") : "";
+			String profit = "";
+			Color profitColour = MUTED;
+			StringBuilder after = new StringBuilder();
 			if (run.profitTracked)
 			{
-				second.append(second.length() > 0 ? " · " : "").append(gp(run.profit()));
+				before += before.isEmpty() ? "" : " · ";
+				profit = gp(run.profit());
+				profitColour = run.profit() > 0 ? GOOD : run.profit() < 0 ? BAD : MUTED;
 				if (herbs && run.picked > 0)
 				{
-					second.append(" · ").append(run.picked).append(" picked");
+					after.append(" · ").append(run.picked).append(" picked");
 				}
 				if (run.seedCost > 0)
 				{
-					second.append(" · seeds −").append(compact(run.seedCost));
+					after.append(" · seeds −").append(compact(run.seedCost));
 				}
 				if (!herbs && run.paymentCost > 0)
 				{
-					second.append(" · payments −").append(compact(run.paymentCost));
+					after.append(" · payments −").append(compact(run.paymentCost));
 				}
 			}
-			panel.add(historyRow(date, value.toString(), second.toString(), () -> delete.accept(index)));
+			JComponent second = before.isEmpty() && profit.isEmpty() ? null
+				: historyDetails(before, profit, profitColour, after.toString());
+			panel.add(historyRow(date, value.toString(), second, () -> delete.accept(index)));
 		}
 		if (runs.size() > 30)
 		{
@@ -316,28 +320,42 @@ class TreeRunningPanel extends PluginPanel
 		panel.add(clear);
 	}
 
-	private static JPanel historyRow(String date, String value, String second, Runnable delete)
+	/** "14m · +61k · 27 picked", right-aligned, with the profit in its own colour. */
+	private static JComponent historyDetails(String before, String profit, Color profitColour, String after)
+	{
+		JPanel line = new JPanel();
+		line.setLayout(new BoxLayout(line, BoxLayout.X_AXIS));
+		line.setOpaque(false);
+		line.add(Box.createHorizontalGlue());
+		line.add(small(before, MUTED));
+		line.add(small(profit, profitColour));
+		JLabel rest = small(after, MUTED);
+		// The end of the line is what gets cut short when it doesn't all fit.
+		rest.setMinimumSize(new Dimension(0, 0));
+		line.add(rest);
+		return line;
+	}
+
+	private static JPanel historyRow(String date, String value, JComponent second, Runnable delete)
 	{
 		JPanel outer = new JPanel(new BorderLayout(4, 0));
 		outer.setOpaque(false);
-		JPanel lines = new JPanel(new GridLayout(second.isEmpty() ? 1 : 2, 1));
+		JPanel lines = new JPanel(new GridLayout(second == null ? 1 : 2, 1));
 		lines.setOpaque(false);
 		JPanel top = new JPanel(new BorderLayout(4, 0));
 		top.setOpaque(false);
 		top.add(small(date, ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.WEST);
 		top.add(number(value), BorderLayout.CENTER);
 		lines.add(top);
-		if (!second.isEmpty())
+		if (second != null)
 		{
-			JLabel l = small(second, MUTED);
-			l.setHorizontalAlignment(SwingConstants.RIGHT);
-			lines.add(l);
+			lines.add(second);
 		}
 		outer.add(lines, BorderLayout.CENTER);
 		JButton remove = tinyButton("✕", "Delete this run");
 		remove.addActionListener(e -> delete.run());
 		outer.add(remove, BorderLayout.EAST);
-		outer.setMaximumSize(new Dimension(Integer.MAX_VALUE, second.isEmpty() ? 20 : 34));
+		outer.setMaximumSize(new Dimension(Integer.MAX_VALUE, second == null ? 20 : 34));
 		outer.setAlignmentX(LEFT_ALIGNMENT);
 		return outer;
 	}

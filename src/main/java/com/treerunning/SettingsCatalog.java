@@ -159,7 +159,7 @@ final class SettingsCatalog
 		list.add(choice("herbWeiss", "Weiss: herb", "The herb you plant at Weiss", TreeRunningConfig.herbPatchSection, HerbType.values(), c::herbWeiss));
 		list.add(check("showOverlay", "Show checklist overlay", "Shows your current stop and its patches in the game", TreeRunningConfig.overlaySection, c::showOverlay));
 		list.add(check("overlayOnlyDuringRun", "Only during a run", "Hides the overlay when you're not on a run", TreeRunningConfig.overlaySection, c::overlayOnlyDuringRun));
-		list.add(check("highlightPatches", "Highlight patches", "Outlines the patches you still need to do, each kind in its own colour. The next one is brighter", TreeRunningConfig.overlaySection, c::highlightPatches));
+		list.add(check("highlightPatches", "Highlight patches", "Outlines the patches you still need to do and fills composted ones green. Trees have their own colours, other patches are yellow", TreeRunningConfig.overlaySection, c::highlightPatches));
 		list.add(check("highlightGardeners", "Highlight unpaid gardeners", "Outlines the gardener of any patch you've planted but not paid for yet", TreeRunningConfig.overlaySection, c::highlightGardeners));
 		list.add(check("hintArrow", "Hint arrow to next patch", "Points the game's hint arrow at your next tree patch", TreeRunningConfig.overlaySection, c::hintArrow));
 		list.add(check("outlineSaplings", "Outline saplings by patch type", "Outlines each sapling in your inventory in the colour of the patch it goes in. Patch outlines use the same colours", TreeRunningConfig.overlaySection, c::outlineSaplings));

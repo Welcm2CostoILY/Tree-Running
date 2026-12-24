@@ -19,6 +19,7 @@ public class RunStateTest
 		assertEquals(95000, state.runs.get(1).xp);
 		assertEquals(-1, state.runs.get(1).patches);
 		assertNotNull(state.tickedAt);
+		assertNotNull(state.composted);
 
 		// Saving and loading again doesn't add them twice.
 		RunState again = new Gson().fromJson(new Gson().toJson(state), RunState.class);

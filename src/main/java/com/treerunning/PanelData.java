@@ -83,6 +83,7 @@ final class PanelData
 	// Herb run
 	List<HerbTask> herbTasks = Collections.emptyList();
 	Set<String> herbDone = Collections.emptySet();
+	Set<String> composted = Collections.emptySet();
 	boolean herbActive;
 	long herbStartedAt;
 	List<HerbPlanner.Need> herbNeeds = Collections.emptyList();

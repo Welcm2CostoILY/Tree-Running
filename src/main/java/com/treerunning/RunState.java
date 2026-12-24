@@ -78,6 +78,8 @@ class RunState
 	/** Seeds planted on the current herb run, by name. */
 	Map<String, Integer> herbSeeds = new java.util.LinkedHashMap<>();
 	int herbXp;
+	/** Patches composted on the current tree or herb run, by patch key. Filled green in game. */
+	Set<String> composted = new HashSet<>();
 	List<RunRecord> herbRuns = new ArrayList<>();
 	/** The "all grown" time already notified about, so it's only sent once. */
 	long herbNotifiedFor;
@@ -147,6 +149,10 @@ class RunState
 		if (herbDone == null)
 		{
 			herbDone = new HashSet<>();
+		}
+		if (composted == null)
+		{
+			composted = new HashSet<>();
 		}
 		if (herbRuns == null)
 		{

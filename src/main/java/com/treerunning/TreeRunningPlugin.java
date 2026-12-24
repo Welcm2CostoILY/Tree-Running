@@ -62,6 +62,8 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
+import net.runelite.api.GroundObject;
+import net.runelite.api.TileObject;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
@@ -75,6 +77,8 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
+import net.runelite.api.events.GroundObjectDespawned;
+import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
@@ -240,6 +244,8 @@ public class TreeRunningPlugin extends Plugin
 
 	/** Patch objects and gardeners in the loaded scene, for highlighting. */
 	private final Map<String, GameObject> patchObjects = new HashMap<>();
+	/** Every object each patch is made of (an allotment is several), for filling composted patches. */
+	private final Map<String, Set<TileObject>> patchPieces = new HashMap<>();
 	private final Map<Integer, NPC> gardeners = new HashMap<>();
 	private Set<Integer> gardenerIds = Collections.emptySet();
 	private WorldPoint ourHintArrow;
@@ -427,6 +433,11 @@ public class TreeRunningPlugin extends Plugin
 		}
 	}
 
+	Map<String, Set<TileObject>> getPatchPieces()
+	{
+		return patchPieces;
+	}
+
 	/** Patch objects in the scene by patch key; read by the highlight overlay on the client thread. */
 	Map<String, GameObject> getPatchObjects()
 	{
@@ -454,6 +465,7 @@ public class TreeRunningPlugin extends Plugin
 		if (event.getGameState() == GameState.LOADING || event.getGameState() == GameState.LOGIN_SCREEN)
 		{
 			patchObjects.clear();
+			patchPieces.clear();
 			gardeners.clear();
 			currentReading.clear();
 			lastValue.clear();
@@ -664,7 +676,7 @@ public class TreeRunningPlugin extends Plugin
 			{
 				for (TrackedPatch patch : TrackedPatch.BY_VARBIT.getOrDefault(def.getVarbitId(), Collections.emptyList()))
 				{
-					if (patch.type != TrackedPatch.Type.TREE && patch.isAt(p.getX(), p.getY(), p.getPlane()))
+					if (patch.isAt(p.getX(), p.getY(), p.getPlane()))
 					{
 						compostTarget = patch.key;
 						compostTargetTick = client.getTickCount();
@@ -762,25 +774,54 @@ public class TreeRunningPlugin extends Plugin
 	public void onGameObjectSpawned(GameObjectSpawned event)
 	{
 		GameObject object = event.getGameObject();
+		for (TrackedPatch patch : patchesOf(object))
+		{
+			patchObjects.put(patch.key, object);
+			patchPieces.computeIfAbsent(patch.key, k -> new HashSet<>()).add(object);
+		}
+	}
+
+	@Subscribe
+	public void onGroundObjectSpawned(GroundObjectSpawned event)
+	{
+		GroundObject object = event.getGroundObject();
+		for (TrackedPatch patch : patchesOf(object))
+		{
+			patchPieces.computeIfAbsent(patch.key, k -> new HashSet<>()).add(object);
+		}
+	}
+
+	@Subscribe
+	public void onGroundObjectDespawned(GroundObjectDespawned event)
+	{
+		patchPieces.values().forEach(pieces -> pieces.remove(event.getGroundObject()));
+	}
+
+	/** The patches an object in the world shows the state of. */
+	private List<TrackedPatch> patchesOf(TileObject object)
+	{
 		ObjectComposition def = client.getObjectDefinition(object.getId());
 		WorldPoint at = object.getWorldLocation();
 		if (def == null || at == null)
 		{
-			return;
+			return Collections.emptyList();
 		}
+		List<TrackedPatch> patches = new ArrayList<>();
 		for (TrackedPatch patch : TrackedPatch.BY_VARBIT.getOrDefault(def.getVarbitId(), Collections.emptyList()))
 		{
 			if (patch.isAt(at.getX(), at.getY(), at.getPlane()))
 			{
-				patchObjects.put(patch.key, object);
+				patches.add(patch);
 			}
 		}
+		return patches;
 	}
 
 	@Subscribe
 	public void onGameObjectDespawned(GameObjectDespawned event)
 	{
 		patchObjects.values().removeIf(o -> o == event.getGameObject());
+		patchPieces.values().forEach(pieces -> pieces.remove(event.getGameObject()));
 	}
 
 	@Subscribe
@@ -1216,7 +1257,18 @@ public class TreeRunningPlugin extends Plugin
 		{
 			return;
 		}
+		if (TrackedPatch.BY_KEY.get(key).type == TrackedPatch.Type.TREE)
+		{
+			// Tree compost is only shown; it isn't a step and its cost isn't counted.
+			startIfNeeded(tick);
+			noteComposted(key, tick);
+			lastMatch = "Composted " + TrackedPatch.BY_KEY.get(key).name();
+			saveState();
+			refresh();
+			return;
+		}
 		startHerbRunIfNeeded();
+		noteComposted(key, tick);
 		state.herbDone.add(HerbTask.stepKey(key, HerbTask.COMPOST));
 		Compost compost = config.compost();
 		if (compost.getItemId() > 0)
@@ -1230,6 +1282,21 @@ public class TreeRunningPlugin extends Plugin
 		debug.log(tick, "  " + herbLastMatch);
 		saveState();
 		refresh();
+	}
+
+	private void noteComposted(String key, int tick)
+	{
+		state.composted.add(key);
+		Set<TileObject> pieces = patchPieces.get(key);
+		debug.log(tick, "Composted " + TrackedPatch.BY_KEY.get(key).name() + ", "
+			+ (pieces == null ? 0 : pieces.size()) + " object(s) to fill");
+	}
+
+	/** Forgets the compost fill of the finished run's patches: the tree patches, or all the others. */
+	private void clearComposted(boolean trees)
+	{
+		state.composted.removeIf(k -> TrackedPatch.BY_KEY.containsKey(k)
+			&& (TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.TREE) == trees);
 	}
 
 	/** A tree that's ready for its health check when you get to it has to be checked before it counts as done. */
@@ -1569,6 +1636,7 @@ public class TreeRunningPlugin extends Plugin
 		state.treePlanted.clear();
 		state.treeSaplings.clear();
 		state.treePayments.clear();
+		clearComposted(true);
 		state.paid.removeIf(k -> TrackedPatch.BY_KEY.containsKey(k) && TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.TREE);
 		debug.log(client.getTickCount(), "Run started at " + startXp + " XP");
 	}
@@ -1634,6 +1702,7 @@ public class TreeRunningPlugin extends Plugin
 		state.treePlanted.clear();
 		state.treeSaplings.clear();
 		state.treePayments.clear();
+		clearComposted(true);
 		lastMatch = null;
 	}
 
@@ -1701,6 +1770,7 @@ public class TreeRunningPlugin extends Plugin
 		state.herbCompostCost = 0;
 		state.herbSeeds.clear();
 		state.herbXp = 0;
+		clearComposted(false);
 		state.paid.removeIf(k -> TrackedPatch.BY_KEY.containsKey(k) && (TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.ALLOTMENT
 			|| TrackedPatch.BY_KEY.get(k).type == TrackedPatch.Type.CACTUS));
 	}
@@ -1733,6 +1803,7 @@ public class TreeRunningPlugin extends Plugin
 		}
 		state.herbActive = false;
 		state.herbDone.clear();
+		clearComposted(false);
 		herbLastMatch = null;
 	}
 
@@ -2560,6 +2631,7 @@ public class TreeRunningPlugin extends Plugin
 			d.unpaidAllotments = unpaidAllotments;
 		}
 		d.herbDone = herbDone;
+		d.composted = new HashSet<>(state.composted);
 		d.herbActive = state.herbActive;
 		d.herbStartedAt = state.herbStartedAt;
 		d.herbNeeds = HerbPlanner.needs(herbTasks, herbDone, herbSettings, id -> carried.getOrDefault(id, 0));

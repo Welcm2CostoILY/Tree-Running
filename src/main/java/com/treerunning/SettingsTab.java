@@ -49,6 +49,7 @@ final class SettingsTab
 {
 	/** What the latest update added, newest first. Edit this list when you release. */
 	static final List<String> NEWEST = Arrays.asList(
+		"Compost a patch and it fills in green until you finish the run. Herb, allotment and cactus patches still to do are now outlined in yellow",
 		"The Supplies tab now counts only saplings you're ready to plant, and lists your herb and snape grass seeds with what they could earn",
 		"Run history now shows profit in green and losses in red",
 		"Cactus patches can join your herb runs, and what you pick counts toward your profit",

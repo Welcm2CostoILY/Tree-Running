@@ -62,7 +62,7 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 ## In game
 
 - **Overlay**: the current stop with its patches, unpaid gardeners and herbs on the way.
-- **Patch outlines**: due patches are outlined (each kind of tree patch in its own colour, the next one brighter), and gardeners you haven't paid are outlined in orange. An optional hint arrow points at the next patch.
+- **Patch outlines**: due patches are outlined (each kind of tree patch in its own colour, the next one brighter; herb, allotment and cactus patches in yellow), composted patches are filled green until you finish the run, and gardeners you haven't paid are outlined in orange. An optional hint arrow points at the next patch.
 - **Bank filter**: turn it on in the Trees or Herbs tab, or right-click the bank's **Show worn items** button.
 - **Notification** when all your herb patches should be grown.
 

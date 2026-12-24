@@ -697,7 +697,7 @@ public interface TreeRunningConfig extends Config
 		return false;
 	}
 
-	@ConfigItem(keyName = "highlightPatches", name = "Highlight patches", description = "Outlines the patches you still need to do, each kind in its own colour. The next one is brighter", section = overlaySection, position = 75, hidden = true)
+	@ConfigItem(keyName = "highlightPatches", name = "Highlight patches", description = "Outlines the patches you still need to do and fills composted ones green. Trees have their own colours, other patches are yellow", section = overlaySection, position = 75, hidden = true)
 	default boolean highlightPatches()
 	{
 		return true;

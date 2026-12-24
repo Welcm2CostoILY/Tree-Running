@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composted patch highlight preview</title>
+<style>
+  body { margin: 0; padding: 14px; background: #1b1b1b; color: #c6c6c6; font: 13px/1.4 Verdana, sans-serif; }
+  .wrap { max-width: 360px; margin: 0 auto; }
+  .bar { display: flex; gap: 6px; margin-bottom: 8px; }
+  button { flex: 1; padding: 9px 6px; border: 1px solid #555; border-radius: 4px; background: #2b2b2b; color: #ddd; font: inherit; }
+  button.on { background: #dc8a00; border-color: #dc8a00; color: #111; font-weight: bold; }
+  svg { display: block; width: 100%; background: #46602f; border-radius: 6px; }
+  .patch { cursor: pointer; }
+  .soil { fill: #5a3d22; }
+  .label { fill: #fff; font-size: 11px; text-anchor: middle; paint-order: stroke; stroke: #000; stroke-width: 3px; pointer-events: none; }
+  p { margin: 8px 0; color: #999; font-size: 12px; }
+  .key { display: inline-block; width: 11px; height: 11px; margin: 0 4px 0 10px; border: 3px solid; vertical-align: -3px; }
+  .key:first-child { margin-left: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin-top:0">Tap a patch to compost it.</p>
+  <div class="bar">
+    <button id="bY" class="on" onclick="setTrees('yellow')">Trees: yellow too</button>
+    <button id="bO" onclick="setTrees('own')">Trees: own colours</button>
+  </div>
+  <svg viewBox="0 0 360 290" id="scene">
+    <g class="patch" data-kind="allot" onclick="compost(this)">
+      <rect class="soil" x="24" y="26" width="140" height="44" rx="4"/>
+      <text class="label" x="94" y="52">North allotment</text>
+    </g>
+    <g class="patch" data-kind="allot" onclick="compost(this)">
+      <rect class="soil" x="24" y="88" width="44" height="120" rx="4"/>
+      <text class="label" x="80" y="150" style="text-anchor:start">South allotment</text>
+    </g>
+    <g class="patch" data-kind="herb" onclick="compost(this)">
+      <rect class="soil" x="222" y="40" width="76" height="76" rx="4"/>
+      <text class="label" x="260" y="82">Herb patch</text>
+    </g>
+    <g class="patch" data-kind="tree" onclick="compost(this)">
+      <circle class="soil" cx="255" cy="215" r="48"/>
+      <text class="label" x="255" y="219">Tree patch</text>
+    </g>
+  </svg>
+  <p>
+    <span class="key" style="border-color:#f2d33c"></span>still to do
+    <span class="key" style="border-color:transparent;background:rgba(43,255,43,.45)"></span>composted
+  </p>
+  <div class="bar">
+    <button onclick="finish()">Finish run (clears the green)</button>
+  </div>
+  <p>The green fill stays on after you plant, until the run is finished.</p>
+</div>
+<script>
+  var trees = 'yellow';
+  var YELLOW = '#f2d33c';
+  var TREE = '#6cc24a';
+  function paint() {
+    document.querySelectorAll('.patch').forEach(function (g) {
+      var soil = g.querySelector('.soil');
+      var done = g.classList.contains('done');
+      var fill = g.querySelector('.fill');
+      if (!fill) {
+        fill = soil.cloneNode();
+        fill.setAttribute('class', 'fill');
+        g.insertBefore(fill, soil.nextSibling);
+      }
+      fill.style.fill = done ? 'rgba(43,255,43,.45)' : 'none';
+      soil.style.stroke = done ? 'none' : (g.dataset.kind === 'tree' && trees === 'own' ? TREE : YELLOW);
+      soil.style.strokeWidth = 3;
+    });
+    document.getElementById('bY').className = trees === 'yellow' ? 'on' : '';
+    document.getElementById('bO').className = trees === 'own' ? 'on' : '';
+  }
+  function setTrees(t) { trees = t; paint(); }
+  function compost(g) { g.classList.add('done'); paint(); }
+  function finish() {
+    document.querySelectorAll('.patch').forEach(function (g) { g.classList.remove('done'); });
+    paint();
+  }
+  paint();
+</script>
+</body>
+</html>

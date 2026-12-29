@@ -81,6 +81,11 @@ final class SettingsCatalog
 	static List<Def> all(TreeRunningConfig c)
 	{
 		List<Def> list = new ArrayList<>();
+		list.add(check("showXpTab", "XP", "Show the XP tab", TreeRunningConfig.tabsSection, c::showXpTab));
+		list.add(check("showTreesTab", "Trees", "Show the Trees tab", TreeRunningConfig.tabsSection, c::showTreesTab));
+		list.add(check("showHerbsTab", "Herbs", "Show the Herbs tab", TreeRunningConfig.tabsSection, c::showHerbsTab));
+		list.add(check("showSuppliesTab", "Supplies", "Show the Supplies tab", TreeRunningConfig.tabsSection, c::showSuppliesTab));
+		list.add(check("showContractsTab", "Contracts", "Show the Contracts tab", TreeRunningConfig.tabsSection, c::showContractsTab));
 		list.add(choice("goalType", "Goal type", "Aim for a Farming level or a set amount of XP", TreeRunningConfig.goalSection, TreeRunningConfig.GoalType.values(), c::goalType));
 		list.add(number("goalLevel", "Goal level", "Your target level, if you picked a level goal", TreeRunningConfig.goalSection, 2, 99, c::goalLevel));
 		list.add(number("goalXp", "Goal XP", "Your target XP, if you picked an XP goal (up to 200,000,000; level 99 is 13,034,431)", TreeRunningConfig.goalSection, 1, 200_000_000, c::goalXp));

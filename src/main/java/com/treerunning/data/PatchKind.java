@@ -13,7 +13,9 @@ public enum PatchKind
 	HESPORI(PatchStateTable.HESPORI),
 	HERB(PatchStateTable.HERB),
 	ALLOTMENT(PatchStateTable.ALLOTMENT),
-	CACTUS(PatchStateTable.CACTUS);
+	CACTUS(PatchStateTable.CACTUS),
+	BUSH(PatchStateTable.BUSH),
+	FLOWER(PatchStateTable.FLOWER);
 
 	private final int[] table;
 

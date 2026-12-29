@@ -37,6 +37,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.function.Predicate;
 import javax.swing.BorderFactory;
@@ -50,7 +53,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.Scrollable;
 import javax.swing.ScrollPaneConstants;
@@ -64,16 +66,16 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
 /**
- * Side panel with four tabs: XP (progress, profit, history and the route editor), Trees,
- * Herbs and Supplies. The gear tab holds the settings and the route editor.
+ * Side panel: XP (progress, profit and history), Trees, Herbs, Supplies and Contracts tabs, any
+ * of which can be hidden. The gear tab holds the settings and the route editor.
  */
 class TreeRunningPanel extends PluginPanel
 {
 	private static final NumberFormat NUM = NumberFormat.getIntegerInstance();
-	private static final Color GOOD = new Color(0x6C, 0xC2, 0x4A);
-	private static final Color BAD = new Color(0xE0, 0x6C, 0x5A);
-	private static final Color WARN = new Color(0xE8, 0xC3, 0x4A);
-	private static final Color MUTED = ColorScheme.MEDIUM_GRAY_COLOR;
+	static final Color GOOD = new Color(0x6C, 0xC2, 0x4A);
+	static final Color BAD = new Color(0xE0, 0x6C, 0x5A);
+	static final Color WARN = new Color(0xE8, 0xC3, 0x4A);
+	static final Color MUTED = ColorScheme.MEDIUM_GRAY_COLOR;
 	private static final Color BANK = TreeRunningOverlay.BANK;
 	/** The name of a patch that isn't due yet: lighter than the "(Ready in ...)" note beside it. */
 	private static final Color NOT_DUE_NAME = new Color(0xDC, 0xDC, 0xDC);
@@ -82,7 +84,7 @@ class TreeRunningPanel extends PluginPanel
 	private static final Color DF = new Color(0x7C, 0xC4, 0xFF);
 	private static final int TEXT_WIDTH = 165;
 	private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, HH:mm");
-	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+	static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
 	/** Patch type colors for the "This run needs" box. */
 	private static final Map<PatchType, Color> TYPE_COLORS = new EnumMap<>(PatchType.class);
@@ -113,6 +115,8 @@ class TreeRunningPanel extends PluginPanel
 	/** Herbs you can plant, best profit first, from the last update. For "Sort by profit". */
 	private List<HerbType> herbsByProfit = Collections.emptyList();
 	private final JPanel suppliesTab = column();
+	private final JPanel contractsTab = column();
+	private final TabBar tabs = new TabBar();
 
 	/** True while the route editor is being filled in, so its listeners don't save. */
 	private boolean loading;
@@ -142,21 +146,14 @@ class TreeRunningPanel extends PluginPanel
 		JPanel xpTab = column();
 		xpTab.add(statsPanel);
 
-		JTabbedPane tabs = new JTabbedPane();
-		// Five tabs must stay on one row in the 242 px side panel: tighter tabs (FlatLaf), scrolling if still too wide.
-		tabs.putClientProperty("JTabbedPane.tabInsets", new java.awt.Insets(3, 7, 3, 7));
-		tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
-		tabs.setFont(FontManager.getRunescapeSmallFont());
-		tabs.addTab("XP", scroll(xpTab));
-		tabs.addTab("Trees", scroll(runTab));
-		tabs.addTab("Herbs", scroll(herbTab));
-		tabs.addTab("Supplies", scroll(suppliesTab));
-		// The settings tab is a gear, so it's narrower than the four named tabs.
-		// FlatLaf reads JTabbedPane.tabInsets from a tab's own content too, so the gear gets less padding than the
-		// text tabs and the others keep their size.
-		javax.swing.JComponent settingsScroll = scroll(settingsTab);
-		settingsScroll.putClientProperty("JTabbedPane.tabInsets", new java.awt.Insets(3, 3, 3, 3));
-		tabs.addTab(null, new SettingsTab.GearIcon(ColorScheme.LIGHT_GRAY_COLOR), settingsScroll, "Settings");
+		tabs.addTab(TabBar.XP, scroll(xpTab));
+		tabs.addTab(TabBar.TREES, scroll(runTab));
+		tabs.addTab(TabBar.HERBS, scroll(herbTab));
+		tabs.addTab(TabBar.SUPPLIES, scroll(suppliesTab));
+		tabs.addTab(TabBar.CONTRACTS, scroll(contractsTab));
+		tabs.addIconTab(TabBar.SETTINGS, new SettingsTab.GearIcon(ColorScheme.LIGHT_GRAY_COLOR), scroll(settingsTab));
+		showTabs(new HashSet<>(Arrays.asList(TabBar.XP, TabBar.TREES, TabBar.HERBS, TabBar.SUPPLIES, TabBar.CONTRACTS)));
+		tabs.select(TabBar.XP);
 		add(tabs, BorderLayout.CENTER);
 
 		update(PanelData.EMPTY);
@@ -170,8 +167,20 @@ class TreeRunningPanel extends PluginPanel
 		buildRun(d);
 		buildHerbs(d);
 		buildSupplies(d);
+		ContractsTab.build(contractsTab, d);
 		revalidate();
 		repaint();
+	}
+
+	/** Which tabs are on the panel; the gear is always there. */
+	void showTabs(Set<String> shown)
+	{
+		tabs.showTabs(shown);
+	}
+
+	TabBar tabBar()
+	{
+		return tabs;
 	}
 
 	/** Trees tab and overlay label: just the crop, plus East/Middle/West where a stop has several. */
@@ -1448,7 +1457,7 @@ class TreeRunningPanel extends PluginPanel
 		return row;
 	}
 
-	private static JPanel gpRow(String label, long gp)
+	static JPanel gpRow(String label, long gp)
 	{
 		JPanel panel = row(label, gp(gp));
 		JLabel value = (JLabel) panel.getComponent(1);
@@ -1834,7 +1843,7 @@ class TreeRunningPanel extends PluginPanel
 		return pane;
 	}
 
-	private static JLabel section(String s)
+	static JLabel section(String s)
 	{
 		JLabel label = heading(s);
 		label.setForeground(ColorScheme.BRAND_ORANGE);

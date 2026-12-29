@@ -1,5 +1,6 @@
 package com.treerunning;
 
+import com.treerunning.core.ContractBook;
 import com.treerunning.core.RunRecord;
 import com.treerunning.core.SeenPatch;
 import java.util.ArrayList;
@@ -45,6 +46,8 @@ class RunState
 	/** Farming Guild seed vault contents, from the last time you opened it. */
 	Map<Integer, Integer> vault = new HashMap<>();
 	long vaultSeenAt;
+	/** Farming Guild contracts and what each one cost and earned. */
+	ContractBook contracts = new ContractBook();
 	/** Seed box contents, from the last time the game sent them. */
 	Map<Integer, Integer> seedBox = new HashMap<>();
 
@@ -172,6 +175,11 @@ class RunState
 		{
 			bank = new HashMap<>();
 		}
+		if (contracts == null)
+		{
+			contracts = new ContractBook();
+		}
+		contracts.fillDefaults();
 		if (seedBox == null)
 		{
 			seedBox = new HashMap<>();

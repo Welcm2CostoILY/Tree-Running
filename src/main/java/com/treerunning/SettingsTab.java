@@ -49,6 +49,8 @@ final class SettingsTab
 {
 	/** What the latest update added, newest first. Edit this list when you release. */
 	static final List<String> NEWEST = Arrays.asList(
+		"A new Contracts tab: what your Farming Guild contract needs, when it's ready, and what it earned once you've taken everything from the seed pack",
+		"Choose which tabs you see, under Tabs in here",
 		"Herb patches now follow your own priority lists, one for disease-free patches and one for the rest, and move to the next herb when seeds run out",
 		"Compost a patch and it fills in green until you finish the run. Herb, allotment and cactus patches still to do are now outlined in yellow",
 		"The Supplies tab now counts only saplings you're ready to plant, and lists your herb and snape grass seeds with what they could earn",
@@ -70,6 +72,7 @@ final class SettingsTab
 		{"Profit", "Harvests are valued at today's prices, minus what you spent on seeds, compost and payments. Tree runs count the fruit, logs and bark you pick against each sapling and payment."},
 		{"Supplies", "\"Ready\" is the saplings in your bank, the Farming Guild seed vault and your inventory, as of the last time you opened each. Seeds you still need to pot are listed underneath, and yellow means you have enough once they're potted. Seeds in a seed box count as of the last time the game showed what's in it."},
 		{"Herb priority", "Each herb patch plants the first herb on its list that you have seeds for. Disease-free patches pick first. A Farming Guild contract herb comes before the lists."},
+		{"Contracts", "Walk past your contract's patch at the Farming Guild so the tab can follow it. Profit is what you harvest plus your seed pack, minus the seed, payment and compost. A grown white lily in the flower patch protects allotment crops, so no payment is needed."},
 		{"Prices", "They come from the OSRS Wiki, kept up to date by RuneLite. Hespori seeds can't be traded."},
 		{"Disease-free (DF)", "A DF herb patch can't get diseased, so put your most valuable seeds there."},
 		{"Ready times", "Hardwood and Hespori timers start out wide and get more accurate as you do more runs."},
@@ -77,6 +80,7 @@ final class SettingsTab
 
 	/** Section key, title, whether it starts open, whether "Place: label" items are grouped by place. */
 	private static final Object[][] SECTIONS = {
+		{TreeRunningConfig.tabsSection, "Tabs", false, false},
 		{TreeRunningConfig.goalSection, "Goal", false, false},
 		{TreeRunningConfig.treeCropSection, "Tree crops", false, false},
 		{TreeRunningConfig.treePatchSection, "Tree patches", false, true},

@@ -1,5 +1,6 @@
 package com.treerunning;
 
+import com.treerunning.core.ContractBook;
 import com.treerunning.core.HerbPlanner;
 import com.treerunning.core.HerbTask;
 import com.treerunning.core.InventoryFit;
@@ -225,4 +226,10 @@ final class PanelData
 		}
 		return n;
 	}
+
+	// Farming Guild contracts
+	ContractBook contracts = new ContractBook();
+	ContractBook.Status contractStatus = new ContractBook.Status();
+	/** How much of the contract's protection payment you have. */
+	int contractPaymentHave;
 }

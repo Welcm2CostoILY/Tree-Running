@@ -823,4 +823,37 @@ public interface TreeRunningConfig extends Config
 	{
 		return "[]";
 	}
+
+	String tabsSection = "tabsSection";
+
+	@ConfigItem(keyName = "showXpTab", name = "XP", description = "Show the XP tab", section = tabsSection, position = 120, hidden = true)
+	default boolean showXpTab()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "showTreesTab", name = "Trees", description = "Show the Trees tab", section = tabsSection, position = 121, hidden = true)
+	default boolean showTreesTab()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "showHerbsTab", name = "Herbs", description = "Show the Herbs tab", section = tabsSection, position = 122, hidden = true)
+	default boolean showHerbsTab()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "showSuppliesTab", name = "Supplies", description = "Show the Supplies tab", section = tabsSection, position = 123, hidden = true)
+	default boolean showSuppliesTab()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "showContractsTab", name = "Contracts", description = "Show the Contracts tab", section = tabsSection, position = 124, hidden = true)
+	default boolean showContractsTab()
+	{
+		return true;
+	}
+
 }

@@ -17,7 +17,7 @@ import re
 import sys
 
 KINDS = ["TREE", "FRUIT_TREE", "HARDWOOD_TREE", "REDWOOD", "CALQUAT", "CELASTRUS",
-         "CRYSTAL_TREE", "HESPORI", "HERB", "ALLOTMENT", "CACTUS"]
+         "CRYSTAL_TREE", "HESPORI", "HERB", "ALLOTMENT", "CACTUS", "BUSH", "FLOWER"]
 
 impl_src = open(sys.argv[1]).read()
 produce_src = open(sys.argv[2]).read()

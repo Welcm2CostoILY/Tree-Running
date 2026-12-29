@@ -64,6 +64,7 @@ tasks.register('panelSnapshot', JavaExec) {
 	systemProperty 'java.awt.headless', 'true'
 	systemProperty 'snapshotScale', System.getProperty('snapshotScale', '1')
 	systemProperty 'openAllSettings', System.getProperty('openAllSettings', 'false')
+	systemProperty 'hideTabs', System.getProperty('hideTabs', '')
 }
 
 // Dev tool: exports crop/route data and reference results for the HTML preview.

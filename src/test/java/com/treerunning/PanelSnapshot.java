@@ -40,7 +40,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.imageio.ImageIO;
-import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
 /**
@@ -244,6 +243,8 @@ public class PanelSnapshot
 		}
 		data.onTheWay = otw;
 
+		sampleContracts(data, now);
+
 		SwingUtilities.invokeAndWait(() ->
 		{
 			TreeRunningPanel panel = new TreeRunningPanel(null);
@@ -252,11 +253,17 @@ public class PanelSnapshot
 				location -> location != PatchLocation.CRYSTAL_PRIFDDINAS, location -> location != HerbLocation.HARMONY_ISLAND);
 			panel.loadHerbPriority(sampleLists());
 			panel.update(data);
-			JTabbedPane tabs = (JTabbedPane) panel.getComponent(0);
-			for (int i = 0; i < tabs.getTabCount(); i++)
+			// -DhideTabs=XP,Supplies to see the panel with tabs turned off.
+			java.util.Set<String> shown = new HashSet<>(java.util.Arrays.asList(TabBar.XP, TabBar.TREES, TabBar.HERBS,
+				TabBar.SUPPLIES, TabBar.CONTRACTS));
+			shown.removeAll(java.util.Arrays.asList(System.getProperty("hideTabs", "").split(",")));
+			panel.showTabs(shown);
+			List<String> tabs = panel.tabBar().shownTabs();
+			// The gear comes after the named tabs whatever is hidden.
+			for (int i = 0; i < tabs.size(); i++)
 			{
-				tabs.setSelectedIndex(i);
-				int height = i == tabs.getTabCount() - 1 ? 5200 : 2600;
+				panel.tabBar().select(tabs.get(i));
+				int height = i == tabs.size() - 1 ? 5200 : 2600;
 				panel.setSize(new Dimension(242, height));
 				layoutAll(panel);
 				int scale = Integer.getInteger("snapshotScale", 1);
@@ -291,6 +298,39 @@ public class PanelSnapshot
 			}
 		}
 		c.validate();
+	}
+
+	/** A finished contract, then a snape grass one still growing with a white lily beside it. */
+	private static void sampleContracts(PanelData data, long now)
+	{
+		java.util.function.IntToLongFunction price = id -> 1_000L;
+		com.treerunning.core.ContractBook book = new com.treerunning.core.ContractBook();
+		book.update(5, false, price);
+		book.update(5, true, price);
+		book.update(0, false, price);
+		book.claim(java.util.Arrays.asList(new com.treerunning.core.ContractBook.Loot("Snapdragon seed", 1, 52_000),
+			new com.treerunning.core.ContractBook.Loot("Watermelon seed", 7, 700)));
+		book.finishClaim();
+		book.update(47, false, price);
+		book.see(com.treerunning.data.GuildPatch.ALLOTMENT_NORTH, reading(com.treerunning.data.PatchKind.ALLOTMENT, "Snape grass"), now, price);
+		book.see(com.treerunning.data.GuildPatch.FLOWER, reading(com.treerunning.data.PatchKind.FLOWER, "White lily"), now, price);
+		data.contracts = book.copy();
+		data.contractStatus = book.status(now, null);
+		data.contractPaymentHave = 3;
+	}
+
+	/** A crop of this name, just planted. */
+	private static com.treerunning.data.PatchReading reading(com.treerunning.data.PatchKind kind, String crop)
+	{
+		for (int value = 0; value < 256; value++)
+		{
+			com.treerunning.data.PatchReading r = kind.read(value);
+			if (r.getCondition() == PatchCondition.GROWING && r.getCrop().equals(crop))
+			{
+				return r;
+			}
+		}
+		throw new IllegalStateException(crop);
 	}
 
 	private static com.treerunning.core.HerbPriority sampleLists()

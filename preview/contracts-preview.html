@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contracts tab preview</title>
+<style>
+  body { margin: 0; padding: 12px; background: #151515; color: #c6c6c6; font: 12px/1.35 Verdana, sans-serif; }
+  .wrap { max-width: 300px; margin: 0 auto; }
+  button, select { border: 1px solid #555; border-radius: 4px; background: #2b2b2b; color: #ddd; font: inherit; }
+  select { width: 100%; padding: 7px; margin: 3px 0 8px; }
+  .label { color: #888; font-size: 11px; }
+  .step { display: flex; gap: 6px; margin-bottom: 8px; }
+  .step button { flex: 1; padding: 10px 4px; }
+  .step button.next { background: #dc8a00; border-color: #dc8a00; color: #111; font-weight: bold; }
+  .side { width: 242px; margin: 0 auto; background: #282828; padding: 6px; border-radius: 4px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; }
+  .tabs div { box-sizing: border-box; flex: 1 1 auto; text-align: center; padding: 6px 4px; background: #1e1e1e; color: #dc8a00; font-size: 11px; border-bottom: 2px solid transparent; cursor: pointer; }
+  .tabs div.on { border-bottom-color: #dc8a00; background: #333; }
+  .tabs div.gear { flex: 0 0 18px; }
+  .tabs div.wide { flex: 1 0 100%; }
+  .box { background: #1f1f1f; border-radius: 4px; padding: 8px; margin-bottom: 8px; }
+  h2 { margin: 0 0 4px; font-size: 12px; color: #dc8a00; }
+  .big { color: #fff; font-size: 15px; font-weight: bold; }
+  .muted { color: #999; font-size: 11px; }
+  .good { color: #6fd34a; }
+  .bad { color: #e8705f; }
+  .wait { color: #f2d33c; }
+  .line { display: flex; justify-content: space-between; gap: 6px; margin: 2px 0; }
+  .total { border-top: 1px solid #444; margin-top: 4px; padding-top: 4px; font-weight: bold; }
+  .todo { margin: 2px 0; }
+  .todo.done { color: #6fd34a; }
+  .todo.now { color: #f2d33c; font-weight: bold; }
+  .note { margin-top: 10px; }
+  label { display: flex; gap: 8px; align-items: center; padding: 5px 0; color: #ddd; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="label">Try a contract</div>
+  <select id="pick" onchange="pick(this.value)"></select>
+  <div class="step">
+    <button onclick="move(-1)">Back</button>
+    <button class="next" onclick="move(1)">Next step</button>
+  </div>
+  <div class="side">
+    <div class="tabs" id="tabs"></div>
+    <div id="body"></div>
+  </div>
+
+  <div class="note muted">Tap the gear to choose your tabs. The amounts, times and prices here are made up. In the plugin, your contract is read from the game, and the time shows once you've been past the patch.</div>
+</div>
+
+<script>
+// pay: [item, amount, how many you have], or null when the crop can't be protected
+var CROPS = {
+  'Snape grass': { plant: 'Snape grass seed', where: 'allotment', pay: ['Jangerberries', 5, 12], wait: 50, ready: 'Harvest it',
+    harvest: 61000, seed: 9000, payCost: 1500, compost: 800, pack: [['Ranarr seed x2', 74000], ['Yew seed', 28000], ['Snape grass seed x6', 5400]] },
+  'Whiteberry bush': { plant: 'Whiteberry seed', where: 'bush', pay: ['Mushroom', 8, 3], wait: 160, ready: 'Check its health',
+    harvest: 3200, seed: 1100, payCost: 2600, compost: 800, pack: [['Snapdragon seed', 52000], ['Maple seed', 6500], ['Watermelon seed x7', 700]] },
+  'Magic tree': { plant: 'Magic sapling', where: 'tree', pay: ['Coconut', 25, 140], wait: 480, ready: 'Check its health',
+    harvest: 0, seed: 96000, payCost: 35000, compost: 800, pack: [['Palm tree seed', 41000], ['Ranarr seed', 37000], ['Magic seed', 92000]] },
+  'Ranarr': { plant: 'Ranarr seed', where: 'herb', pay: null, wait: 80, ready: 'Harvest it',
+    harvest: 68000, seed: 37000, payCost: 0, compost: 800, pack: [['Toadflax seed x2', 3000], ['Irit seed x3', 900], ['Cactus seed', 1400]] }
+};
+var STEPS = ['none', 'plant', 'grow', 'ready', 'handin', 'pack', 'done'];
+var pastList = [['Watermelon', 21400], ['Dragonfruit tree', -58200], ['Snapdragon', 49800]];
+var name = 'Snape grass', step = 1;
+var TABS = ['XP', 'Trees', 'Herbs', 'Supplies', 'Contracts'];
+var shown = { XP: true, Trees: true, Herbs: true, Supplies: true, Contracts: true };
+var current = 'gear';
+
+function gp(n) { return (n < 0 ? '-' : '+') + Math.abs(n).toLocaleString('en-US') + ' gp'; }
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) { e.className = cls; }
+  if (text !== undefined) { e.textContent = text; }
+  return e;
+}
+function line(parent, left, right, cls) {
+  var r = el('div', 'line');
+  r.appendChild(el('span', '', left));
+  r.appendChild(el('span', cls || '', right));
+  parent.appendChild(r);
+  return r;
+}
+function box(title) {
+  var b = el('div', 'box');
+  if (title) { b.appendChild(el('h2', '', title)); }
+  document.getElementById('body').appendChild(b);
+  return b;
+}
+function duration(m) { return (m >= 60 ? Math.floor(m / 60) + 'h ' : '') + (m % 60) + 'm'; }
+function clock(m) { return new Date(Date.now() + m * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+function packValue(c) { return c.pack.reduce(function (s, i) { return s + i[1]; }, 0); }
+function profit(c) { return c.harvest + packValue(c) - c.seed - c.payCost - c.compost; }
+
+function draw() {
+  var c = CROPS[name], at = STEPS[step];
+
+  drawTabs();
+  document.getElementById('body').textContent = '';
+  if (current === 'gear') { drawTabSettings(); return; }
+  if (current !== 'Contracts') {
+    box(current + ' tab').appendChild(el('div', 'muted', 'Same as it is now.'));
+    return;
+  }
+
+  var top = box('Current contract');
+  if (at === 'none') {
+    top.appendChild(el('div', 'big', 'No contract'));
+    top.appendChild(el('div', 'muted', 'Ask Guildmaster Jane for one at the Farming Guild.'));
+  } else {
+    top.appendChild(el('div', 'big', name));
+    top.appendChild(el('div', 'muted', 'Plant: ' + c.plant + ' (' + c.where + ' patch)'));
+    var status = {
+      plant: ['wait', 'Not planted yet'],
+      grow: ['wait', 'Ready in ' + duration(c.wait) + ' (about ' + clock(c.wait) + ')'],
+      ready: ['good', 'Ready! ' + c.ready],
+      handin: ['good', 'Done. Talk to Jane for your seed pack'],
+      pack: ['good', 'Open your seed pack and press Take-all'],
+      done: ['good', 'Claimed']
+    }[at];
+    top.appendChild(el('div', status[0], status[1]));
+  }
+
+  if (at === 'plant' || at === 'grow') {
+    var pay = box('Protection payment');
+    if (!c.pay) {
+      pay.appendChild(el('div', '', 'None. This crop can\'t be protected.'));
+    } else {
+      pay.appendChild(el('div', 'big', c.pay[1] + ' x ' + c.pay[0]));
+      if (at === 'grow') {
+        pay.appendChild(el('div', 'good', 'Paid ✓'));
+      } else {
+        var enough = c.pay[2] >= c.pay[1];
+        pay.appendChild(el('div', enough ? 'good' : 'bad', 'You have ' + c.pay[2] + (enough ? '' : ' — ' + (c.pay[1] - c.pay[2]) + ' short')));
+      }
+    }
+  }
+
+  if (at !== 'none' && at !== 'done') {
+    var list = box('Steps');
+    var order = ['plant', 'grow', 'ready', 'handin', 'pack'];
+    var names = [c.pay ? 'Plant and pay' : 'Plant', 'Wait for it to grow', c.ready, 'Hand in to Jane', 'Take all from the seed pack'];
+    names.forEach(function (n, i) {
+      var here = order.indexOf(at);
+      var state = i < here ? 'done' : i === here ? 'now' : '';
+      list.appendChild(el('div', 'todo ' + state, (i < here ? '✓ ' : '• ') + n));
+    });
+  }
+
+  if (at === 'done') {
+    var sum = box('Profit: this contract');
+    line(sum, 'Harvest', gp(c.harvest), 'good');
+    c.pack.forEach(function (i) { line(sum, i[0], gp(i[1]), 'good'); });
+    line(sum, c.plant, gp(-c.seed), 'bad');
+    if (c.pay) { line(sum, c.pay[1] + ' x ' + c.pay[0], gp(-c.payCost), 'bad'); }
+    line(sum, 'Compost', gp(-c.compost), 'bad');
+    var p = profit(c);
+    line(sum, 'Total', gp(p), p < 0 ? 'bad' : 'good').className = 'line total';
+  }
+
+  var past = box('Past contracts');
+  var all = at === 'done' ? [[name, profit(c)]].concat(pastList) : pastList;
+  all.forEach(function (h) { line(past, h[0], gp(h[1]), h[1] < 0 ? 'bad' : 'good'); });
+  var total = all.reduce(function (s, h) { return s + h[1]; }, 0);
+  line(past, 'All contracts', gp(total), total < 0 ? 'bad' : 'good').className = 'line total';
+}
+function tab(bar, key, label, cls) {
+  var t = el('div', cls + (current === key ? ' on' : ''), label);
+  t.onclick = function () { current = key; draw(); };
+  bar.appendChild(t);
+}
+// Four tabs or fewer share one row with the gear. With all five, Contracts gets its own row.
+function drawTabs() {
+  var bar = document.getElementById('tabs');
+  bar.textContent = '';
+  var on = TABS.filter(function (t) { return shown[t]; });
+  var second = on.length === TABS.length;
+  on.forEach(function (t) { if (!(second && t === 'Contracts')) { tab(bar, t, t, ''); } });
+  tab(bar, 'gear', '\u2699', 'gear');
+  if (second) { tab(bar, 'Contracts', 'Contracts', 'wide'); }
+}
+function drawTabSettings() {
+  var b = box('Tabs');
+  b.appendChild(el('div', 'muted', 'Choose which tabs to show.'));
+  TABS.forEach(function (t) {
+    var l = el('label');
+    var c = el('input');
+    c.type = 'checkbox';
+    c.checked = shown[t];
+    c.onchange = function () { shown[t] = c.checked; draw(); };
+    l.appendChild(c);
+    l.appendChild(el('span', '', t));
+    b.appendChild(l);
+  });
+}
+function move(d) { current = 'Contracts'; step = (step + d + STEPS.length) % STEPS.length; draw(); }
+function pick(n) { current = 'Contracts'; name = n; step = 1; draw(); }
+Object.keys(CROPS).forEach(function (n) { document.getElementById('pick').appendChild(el('option', '', n)); });
+draw();
+</script>
+</body>
+</html>

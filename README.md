@@ -59,6 +59,13 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 - Seeds you still need to pot are listed under each crop. Yellow means you have enough once they're potted; items you're short of are in red, with the cost to buy what's short.
 - **Herb run seeds**: your herb and snape grass seeds, with a rough figure for what planting them all would earn.
 
+## Contracts tab
+
+- **Current contract**: what your Farming Guild contract asks for, the payment to protect it and whether you have enough, and how long until it's ready. Walk past the patch so the tab can follow it.
+- A fully grown **white lily** in the Guild flower patch protects allotment crops, so no payment is needed.
+- **Profit**: once you've handed in and taken everything from the seed pack, what you harvested plus what was in the pack, minus the seed, payment and compost.
+- **Past contracts**: each one's profit, and the total.
+
 ## In game
 
 - **Overlay**: the current stop with its patches, unpaid gardeners and herbs on the way.
@@ -72,6 +79,7 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 
 All settings are in the gear tab of the side panel. RuneLite's own settings page for the plugin only says where they went. The **Newest features** box at the bottom lists what the latest update added.
 
+- **Tabs**: turn off any of XP, Trees, Herbs, Supplies or Contracts that you don't use. The gear always stays.
 - **Goal**: a level or an XP total, tree and herb runs per day, and how many recent runs your average uses.
 - **Tree crops** and **Tree patches**: the tree, fruit tree and hardwood you plant, and each patch on or off (26, including an optional crystal tree). An optional **Farming contract** setting makes the Farming Guild patch plant whatever your current Guild contract asks for.
 - **Herb runs**: compost and whether it goes before or after planting, magic secateurs, Farming cape, Kandarin and Kourend diary bonuses, the allotment crop, paying to protect allotments, a notification when herbs are grown, herbs on the way (grown herb patches at Farming Guild, Catherby and Falador added to those tree-run stops, off by default), and **Ignore seed costs (ironman)** for accounts that get their seeds from drops and seed packs.
@@ -88,7 +96,7 @@ All settings are in the gear tab of the side panel. RuneLite's own settings page
   <img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/herb-route.png" width="242" alt="Herb run route">
 
 - **Debug**: the debug log.
-- **How it works**: a short guide to ticking, Finish run, profit, supplies, prices, disease-free patches and ready times.
+- **How it works**: a short guide to ticking, Finish run, profit, supplies, contracts, prices, disease-free patches and ready times.
 
 ## How runs are counted
 

@@ -31,11 +31,15 @@ import com.treerunning.data.AllotmentType;
 import com.treerunning.data.CactusType;
 import com.treerunning.data.Compost;
 import com.treerunning.data.CropType;
+import com.treerunning.core.ContractBook;
+import com.treerunning.data.ContractCrop;
 import com.treerunning.data.FarmingContract;
+import com.treerunning.data.GuildPatch;
 import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
 import com.treerunning.data.PatchCondition;
 import com.treerunning.data.PatchLocation;
+import com.treerunning.data.PatchKind;
 import com.treerunning.data.PatchReading;
 import com.treerunning.data.PatchType;
 import com.treerunning.data.RouteStep;
@@ -139,6 +143,10 @@ public class TreeRunningPlugin extends Plugin
 	private static final int COMPOST_MATCH_TICKS = 10;
 	/** Patch changes this soon after arriving are the area's varbits catching up. */
 	private static final int ARRIVAL_SETTLE_TICKS = 2;
+	/** Ticks after logging in before the contract varbits are trusted. */
+	private static final int CONTRACT_SETTLE_TICKS = 3;
+	/** How long after "Take" on a seed pack the seeds may take to arrive. */
+	private static final int SEED_PACK_TICKS = 10;
 	/** More Farming XP than any one action gives (a redwood check-health is about 22,500). */
 	private static final int MAX_ACTION_XP = 40_000;
 	/** No single XP drop picks more herbs than this. */
@@ -260,6 +268,14 @@ public class TreeRunningPlugin extends Plugin
 	private volatile CropType contractTree;
 	/** The herb your Farming Guild contract asks for, or null. */
 	private volatile HerbType contractHerb;
+	private int ticksLoggedIn;
+	/** The tick you got to the Farming Guild, or -1 if you're not there. */
+	private int guildSince = -1;
+	private final Set<Integer> contractHarvestItems = new HashSet<>();
+	/** The inventory and seed box when you pressed Take on a seed pack, or null. */
+	private Map<Integer, Integer> seedPackInventory;
+	private Map<Integer, Integer> seedPackBox;
+	private int seedPackTick;
 	/** The bank interface opened and the filter hasn't been applied to it yet. */
 	private boolean bankFilterPending;
 
@@ -290,6 +306,18 @@ public class TreeRunningPlugin extends Plugin
 			{
 				produceItems.add(crop.getHarvestItem().getId());
 				trackedItems.add(crop.getHarvestItem().getId());
+			}
+		}
+		for (ContractCrop crop : ContractCrop.all())
+		{
+			if (crop.getHarvestId() >= 0)
+			{
+				contractHarvestItems.add(crop.getHarvestId());
+				trackedItems.add(crop.getHarvestId());
+			}
+			if (crop.getPaymentQuantity() > 0)
+			{
+				trackedItems.add(crop.getPaymentId());
 			}
 		}
 		for (HerbType herb : HerbType.values())
@@ -338,6 +366,7 @@ public class TreeRunningPlugin extends Plugin
 		tagManager.registerTag(HERB_TAG, id -> id >= 0 && (herbTagItems.contains(id) || herbTagItems.contains(itemManager.canonicalize(id))));
 
 		panel = new TreeRunningPanel(this);
+		loadTabs();
 		SwingUtilities.invokeLater(() ->
 		{
 			panel.buildSettings(config, this::setSetting);
@@ -384,6 +413,10 @@ public class TreeRunningPlugin extends Plugin
 		plantedItemToCrop.clear();
 		trackedItems.clear();
 		produceItems.clear();
+		contractHarvestItems.clear();
+		seedPackInventory = null;
+		guildSince = -1;
+		ticksLoggedIn = 0;
 		pendingActions.clear();
 		recentXpGains.clear();
 		recentPatchChanges.clear();
@@ -396,6 +429,35 @@ public class TreeRunningPlugin extends Plugin
 		equipment = new HashMap<>();
 		data = PanelData.EMPTY;
 		debug.shutDown();
+	}
+
+	private void loadTabs()
+	{
+		Set<String> shown = new HashSet<>();
+		if (config.showXpTab())
+		{
+			shown.add(TabBar.XP);
+		}
+		if (config.showTreesTab())
+		{
+			shown.add(TabBar.TREES);
+		}
+		if (config.showHerbsTab())
+		{
+			shown.add(TabBar.HERBS);
+		}
+		if (config.showSuppliesTab())
+		{
+			shown.add(TabBar.SUPPLIES);
+		}
+		if (config.showContractsTab())
+		{
+			shown.add(TabBar.CONTRACTS);
+		}
+		if (panel != null)
+		{
+			SwingUtilities.invokeLater(() -> panel.showTabs(shown));
+		}
 	}
 
 	PanelData getData()
@@ -460,6 +522,7 @@ public class TreeRunningPlugin extends Plugin
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
 	{
+		ticksLoggedIn = 0;
 		loadState();
 		refresh();
 	}
@@ -475,6 +538,13 @@ public class TreeRunningPlugin extends Plugin
 			currentReading.clear();
 			lastValue.clear();
 			arrivedAt.clear();
+			guildSince = -1;
+		}
+		if (event.getGameState() == GameState.LOGGING_IN || event.getGameState() == GameState.HOPPING
+			|| event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			ticksLoggedIn = 0;
+			seedPackInventory = null;
 		}
 		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
 		{
@@ -514,6 +584,13 @@ public class TreeRunningPlugin extends Plugin
 				break;
 			case "herbPriority":
 				loadHerbPriority();
+				break;
+			case "showXpTab":
+			case "showTreesTab":
+			case "showHerbsTab":
+			case "showSuppliesTab":
+			case "showContractsTab":
+				loadTabs();
 				break;
 			case "travelText":
 				loadTravelNotes();
@@ -619,7 +696,9 @@ public class TreeRunningPlugin extends Plugin
 			if (!isBankOpen())
 			{
 				countCactusPicks(now, tick);
+				countContractHarvest(now, tick);
 			}
+			takeSeedPack(event.getItemContainer(), tick);
 			inventory = now;
 			refresh();
 		}
@@ -675,6 +754,7 @@ public class TreeRunningPlugin extends Plugin
 		if (m.find())
 		{
 			lastCompostTick = client.getTickCount();
+			compostedForContract(m.group(1), m.group(2));
 			onComposted(m.group(1));
 		}
 	}
@@ -683,6 +763,15 @@ public class TreeRunningPlugin extends Plugin
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		MenuAction action = event.getMenuAction();
+		// A seed pack being emptied: remember what you had, to see what comes out.
+		if (event.getItemId() == ItemID.SEEDBOX && event.getMenuOption().startsWith("Take"))
+		{
+			seedPackInventory = countAll(client.getItemContainer(InventoryID.INV));
+			// If the game hasn't sent the seed box yet, everything in it would look new later.
+			ItemContainer box = client.getItemContainer(InventoryID.SEED_BOX);
+			seedPackBox = box == null ? null : countAll(box);
+			seedPackTick = client.getTickCount();
+		}
 		// Compost used on a patch: remember which patch, for the "You treat..." message.
 		if (action == MenuAction.WIDGET_TARGET_ON_GAME_OBJECT)
 		{
@@ -859,8 +948,10 @@ public class TreeRunningPlugin extends Plugin
 	public void onGameTick(GameTick event)
 	{
 		int tick = client.getTickCount();
+		ticksLoggedIn++;
 		boolean changed = readContract();
 		changed |= readPatchesHere();
+		changed |= readGuild();
 
 		Iterator<int[]> actions = pendingActions.iterator();
 		while (actions.hasNext())
@@ -886,24 +977,165 @@ public class TreeRunningPlugin extends Plugin
 
 	// ------------------------------------------------------------------ Farming Guild contract
 
-	/** Reads the contract you hold. A finished one (ready to hand in) doesn't count. */
+	/**
+	 * Reads the contract you hold, for the Contracts tab and, if you follow it, for your runs (where
+	 * a finished one, ready to hand in, doesn't count).
+	 */
 	private boolean readContract()
 	{
-		int type = 0;
-		if (client.getVarbitValue(VarbitID.FARMGUILD_CONTRACT_COMPLETE) == 0)
+		int held = client.getVarbitValue(VarbitID.FARMGUILD_CONTRACT_TYPE);
+		boolean done = client.getVarbitValue(VarbitID.FARMGUILD_CONTRACT_COMPLETE) > 0;
+		boolean changed = false;
+		if (ticksLoggedIn > CONTRACT_SETTLE_TICKS && state.contracts.update(held, done, this::price))
 		{
-			type = client.getVarbitValue(VarbitID.FARMGUILD_CONTRACT_TYPE);
+			debug.log(client.getTickCount(), "Contract: varbit " + held + (done ? ", done" : "") + ", "
+				+ state.contracts.waiting.size() + " seed pack(s) waiting");
+			changed = true;
 		}
+		int type = done ? 0 : held;
 		CropType tree = FarmingContract.treeCrop(type);
 		HerbType herb = FarmingContract.herb(type);
 		if (tree == contractTree && herb == contractHerb)
 		{
-			return false;
+			return changed;
 		}
 		contractTree = tree;
 		contractHerb = herb;
 		debug.log(client.getTickCount(), "Farming contract: " + (tree != null ? tree : herb != null ? herb : "none (" + type + ")"));
-		return config.farmingContract();
+		return changed || config.farmingContract();
+	}
+
+	private boolean atGuild()
+	{
+		WorldPoint p = playerLocation();
+		return p != null && HerbLocation.FARMING_GUILD.isAt(p.getX(), p.getY(), p.getPlane());
+	}
+
+	/** Reads every Guild patch a contract can use, once you've been there long enough for them to arrive. */
+	private boolean readGuild()
+	{
+		if (!atGuild())
+		{
+			guildSince = -1;
+			return false;
+		}
+		int tick = client.getTickCount();
+		if (guildSince < 0)
+		{
+			guildSince = tick;
+		}
+		if (tick - guildSince <= ARRIVAL_SETTLE_TICKS)
+		{
+			return false;
+		}
+		boolean changed = false;
+		long now = System.currentTimeMillis();
+		for (GuildPatch patch : GuildPatch.values())
+		{
+			PatchReading reading = patch.getKind().read(client.getVarbitValue(patch.getVarbit()));
+			if (state.contracts.see(patch, reading, now, this::price))
+			{
+				debug.log(tick, "Guild " + patch.getDisplayName() + " (" + patch.name() + "): " + describe(reading));
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	/** Crops picked at the Guild count toward the contract they were grown for. */
+	private void countContractHarvest(Map<Integer, Integer> now, int tick)
+	{
+		if (guildSince < 0 || tick - guildSince <= ARRIVAL_SETTLE_TICKS)
+		{
+			return;
+		}
+		for (int id : contractHarvestItems)
+		{
+			int gained = now.getOrDefault(id, 0) - inventory.getOrDefault(id, 0);
+			if (gained > 0 && state.contracts.harvested(id, gained, this::price))
+			{
+				debug.log(tick, "Contract harvest: " + gained + "x item " + id);
+				saveState();
+			}
+		}
+	}
+
+	/** What came out of a seed pack since you pressed Take, and whether that used it up. */
+	private void takeSeedPack(ItemContainer container, int tick)
+	{
+		if (seedPackInventory == null)
+		{
+			return;
+		}
+		if (tick - seedPackTick > SEED_PACK_TICKS || isBankOpen())
+		{
+			seedPackInventory = null;
+			return;
+		}
+		Map<Integer, Integer> now = countAll(container);
+		List<ContractBook.Loot> taken = new ArrayList<>();
+		addGains(taken, seedPackInventory, now);
+		if (seedPackBox != null)
+		{
+			addGains(taken, seedPackBox, countAll(client.getItemContainer(InventoryID.SEED_BOX)));
+		}
+		boolean usedUp = now.getOrDefault(ItemID.SEEDBOX, 0) < seedPackInventory.getOrDefault(ItemID.SEEDBOX, 0);
+		if (taken.isEmpty() && !usedUp)
+		{
+			return;
+		}
+		seedPackInventory = null;
+		boolean claimed = state.contracts.claim(taken);
+		if (claimed && usedUp)
+		{
+			state.contracts.finishClaim();
+		}
+		for (ContractBook.Loot l : taken)
+		{
+			debug.log(tick, "Seed pack: " + l.quantity + "x " + l.name + " (" + l.value + " gp)"
+				+ (claimed ? "" : ", no contract was waiting for it"));
+		}
+		saveState();
+	}
+
+	private void addGains(List<ContractBook.Loot> taken, Map<Integer, Integer> before, Map<Integer, Integer> after)
+	{
+		for (Map.Entry<Integer, Integer> e : after.entrySet())
+		{
+			int gained = e.getValue() - before.getOrDefault(e.getKey(), 0);
+			if (gained > 0 && e.getKey() != ItemID.SEEDBOX)
+			{
+				taken.add(new ContractBook.Loot(itemManager.getItemComposition(e.getKey()).getName(), gained,
+					gained * price(e.getKey())));
+			}
+		}
+	}
+
+	/** Compost used on a Guild patch is a cost of whatever contract grows there. */
+	private void compostedForContract(String what, String tier)
+	{
+		PatchKind kind = GuildPatch.kindComposted(what);
+		if (kind == null || !atGuild())
+		{
+			return;
+		}
+		boolean south = HerbTask.keyFor(HerbLocation.FARMING_GUILD, 1).equals(compostTarget);
+		GuildPatch patch = null;
+		for (GuildPatch p : GuildPatch.values())
+		{
+			if (p.getKind() == kind && (patch == null || (south && p == GuildPatch.ALLOTMENT_SOUTH)))
+			{
+				patch = p;
+			}
+		}
+		Compost used = "ultra".equals(tier) ? Compost.ULTRACOMPOST : "super".equals(tier) ? Compost.SUPERCOMPOST : Compost.COMPOST;
+		// Your bottomless bucket is cheaper per use.
+		if (used == Compost.ULTRACOMPOST && config.compost().isBottomless())
+		{
+			used = Compost.BOTTOMLESS;
+		}
+		state.contracts.composted(patch, Math.round(price(used.getItemId()) * used.getBucketsPerUse()));
+		saveState();
 	}
 
 	// ------------------------------------------------------------------ reading patches
@@ -1523,6 +1755,12 @@ public class TreeRunningPlugin extends Plugin
 			return false;
 		}
 		int npcId = head.getModelId();
+		GuildPatch guild = GuildPatch.paidTo(npcId, lastSelectedOption);
+		boolean contractPaid = guild != null && atGuild() && state.contracts.paid(guild, this::price);
+		if (contractPaid)
+		{
+			debug.log(client.getTickCount(), "Paid for the Guild " + guild.getDisplayName());
+		}
 		TrackedPatch match = null;
 		for (TrackedPatch patch : TrackedPatch.ALL)
 		{
@@ -1532,7 +1770,8 @@ public class TreeRunningPlugin extends Plugin
 				break;
 			}
 		}
-		return match != null && markPaid(match.key, false);
+		boolean marked = match != null && markPaid(match.key, false);
+		return marked || contractPaid;
 	}
 
 	/** @param free the Falador diary payment: the tree is protected but nothing is spent */
@@ -2662,6 +2901,10 @@ public class TreeRunningPlugin extends Plugin
 		Map<Integer, Integer> carried = new HashMap<>(inv);
 		equipment.forEach((k, v) -> carried.merge(k, v, Integer::sum));
 		d.herbTasks = herbTasks;
+		d.contracts = state.contracts.copy();
+		d.contractStatus = state.contracts.status(now, clock());
+		ContractCrop contract = d.contractStatus.crop;
+		d.contractPaymentHave = contract == null || contract.getPaymentQuantity() == 0 ? 0 : owned.applyAsInt(contract.getPaymentId());
 		{
 			// Allotments and cactus patches planted this run whose gardener hasn't been paid.
 			Set<String> unpaidAllotments = new HashSet<>();

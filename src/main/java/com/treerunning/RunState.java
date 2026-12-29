@@ -45,6 +45,8 @@ class RunState
 	/** Farming Guild seed vault contents, from the last time you opened it. */
 	Map<Integer, Integer> vault = new HashMap<>();
 	long vaultSeenAt;
+	/** Seed box contents, from the last time the game sent them. */
+	Map<Integer, Integer> seedBox = new HashMap<>();
 
 	/** What each patch (tree, herb or allotment) looked like when last seen, by patch key. */
 	Map<String, SeenPatch> seen = new HashMap<>();
@@ -169,6 +171,10 @@ class RunState
 		if (bank == null)
 		{
 			bank = new HashMap<>();
+		}
+		if (seedBox == null)
+		{
+			seedBox = new HashMap<>();
 		}
 		if (vault == null)
 		{

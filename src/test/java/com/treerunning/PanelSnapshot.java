@@ -179,7 +179,9 @@ public class PanelSnapshot
 		herbPrice.put(AllotmentType.SNAPE_GRASS.getProduceId(), 400L);
 		data.seedStock = com.treerunning.core.SeedStock.compute(herbSettings, true, id -> seeds.getOrDefault(id, 0),
 			id -> herbPrice.getOrDefault(id, 0L));
-		data.herbTasks = HerbPlanner.buildTasks(herbSettings, seen, now);
+		// A few snapdragon and ranarr seeds, so some patches run out.
+		data.herbTasks = HerbPlanner.buildTasks(HerbPlanner.planSeeds(herbSettings, sampleLists(), Collections.emptyMap(),
+			h -> h == HerbType.SNAPDRAGON ? 2 : h == HerbType.RANARR ? 3 : 0, seen, new HashSet<>(), now), seen, now);
 		Set<String> herbDone = new HashSet<>();
 		herbDone.add(HerbTask.stepKey(HerbTask.keyFor(HerbLocation.FARMING_GUILD, -1), HerbTask.HARVEST));
 		data.herbDone = herbDone;
@@ -205,7 +207,7 @@ public class PanelSnapshot
 		Map<String, Long> est = new HashMap<>();
 		for (HerbTask t : data.herbTasks)
 		{
-			if (t.isHerb())
+			if (t.getHerb() != null)
 			{
 				est.put(t.getKey(), HerbPlanner.estimate(t.getHerb(), t.getLocation(), herbSettings, id -> herbPrice.getOrDefault(id, 0L)).getProfit());
 			}
@@ -248,6 +250,7 @@ public class PanelSnapshot
 			panel.buildSettings(DefaultConfig.create(), (key, value) -> { });
 			panel.loadRouteEditor(banks, RouteOrder.defaults(), com.treerunning.core.HerbOrder.defaults(), travel, new EnumMap<>(HerbLocation.class),
 				location -> location != PatchLocation.CRYSTAL_PRIFDDINAS, location -> location != HerbLocation.HARMONY_ISLAND);
+			panel.loadHerbPriority(sampleLists());
 			panel.update(data);
 			JTabbedPane tabs = (JTabbedPane) panel.getComponent(0);
 			for (int i = 0; i < tabs.getTabCount(); i++)
@@ -288,5 +291,12 @@ public class PanelSnapshot
 			}
 		}
 		c.validate();
+	}
+
+	private static com.treerunning.core.HerbPriority sampleLists()
+	{
+		return com.treerunning.core.HerbPriority.of(
+			java.util.Arrays.asList(HerbType.SNAPDRAGON, HerbType.RANARR, HerbType.TORSTOL),
+			java.util.Arrays.asList(HerbType.RANARR, HerbType.TOADFLAX), Collections.emptySet());
 	}
 }

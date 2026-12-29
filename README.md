@@ -8,7 +8,7 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 
 ## First-time setup
 
-1. Open the tree icon, then the **gear tab** (Settings). Pick your goal and the crops you plant, untick tree patches you can't use, turn on your herb patches and pick a herb for each, and set your compost and diary bonuses.
+1. Open the tree icon, then the **gear tab** (Settings). Pick your goal and the crops you plant, untick tree patches you can't use, turn on your herb patches, put your herbs in order under **Herb priority**, and set your compost and diary bonuses.
 2. **Open your bank and the Farming Guild seed vault once.** That's how the plugin learns what you have. Each updates every time you open it.
 3. Check your route in the **Route editor** and **Herb run route** sections of the Settings tab. Drag a stop or patch by its grip (or use the arrows) to reorder it, and add bank stops where you restock. The travel notes assume a maxed house (jewellery box, portal nexus, spirit trees); type your own where yours differ.
 4. Do your run. Patches tick themselves as you go. Press **Finish run** at the end.
@@ -42,7 +42,7 @@ In RuneLite, open the **Plugin Hub** (the wrench, then **Plugin Hub** at the bot
 <img src="https://raw.githubusercontent.com/Welcm2CostoILY/Tree-Running/main/docs/herbs.png" width="242" alt="Herbs tab">
 
 - **This run needs** at the top: seeds, compost and tools for the patches that are ready, and a reminder if your magic secateurs aren't with you.
-- **Patches**: every herb patch you've turned on, with its state (ready, diseased, dead, not seen yet) or time left, and the herb you chose for it. Allotments are one entry per location if you turn them on. DF marks disease-free patches.
+- **Patches**: every herb patch you've turned on, with its state (ready, diseased, dead, not seen yet) or time left, and the herb it gets from your priority lists ("no seeds" when you have none of them left). Allotments are one entry per location if you turn them on. DF marks disease-free patches.
 - **Cactus patches**: Al Kharid and the Farming Guild, off until you turn them on under Cactus patches in the gear tab. Grow cactus or potato cactus, and either pick it and leave it in, or dig it up and replant it each run. The spines or potato cacti you pick count toward your herb run profit.
 - **Run checklist**: harvest, compost, plant and pay for each patch, ticked as you do them. Planting, the last pick and curing or clearing tick from the patch itself, each pick from its Farming XP, and compost from the "You treat the herb patch with..." message.
 
@@ -75,7 +75,8 @@ All settings are in the gear tab of the side panel. RuneLite's own settings page
 - **Goal**: a level or an XP total, tree and herb runs per day, and how many recent runs your average uses.
 - **Tree crops** and **Tree patches**: the tree, fruit tree and hardwood you plant, and each patch on or off (26, including an optional crystal tree). An optional **Farming contract** setting makes the Farming Guild patch plant whatever your current Guild contract asks for.
 - **Herb runs**: compost and whether it goes before or after planting, magic secateurs, Farming cape, Kandarin and Kourend diary bonuses, the allotment crop, paying to protect allotments, a notification when herbs are grown, herbs on the way (grown herb patches at Farming Guild, Catherby and Falador added to those tree-run stops, off by default), and **Ignore seed costs (ironman)** for accounts that get their seeds from drops and seed packs.
-- **Herb patches**: each patch on or off, its herb, and its allotments.
+- **Herb patches**: each patch on or off, and its allotments.
+- **Herb priority**: your herbs in order, one list for disease-free patches and one for the rest. Each patch plants the first herb on its list that you still have seeds for, and disease-free patches pick first. Move a patch to the other list if you like, or press **Sort by profit**.
 - **Overlay and highlights**: the checklist overlay (always or only during a run), patch and gardener outlines, the hint arrow, and outlines on the saplings in your inventory.
 - **Sapling and patch colours**: the colour for each kind of patch, used for its saplings and its patch outline.
 - **Route editor**: drag stops and the patches inside them by their grip (or use the arrows), edit the travel note under each stop, and add bank stops before or after any stop.

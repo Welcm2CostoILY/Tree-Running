@@ -170,7 +170,7 @@ public final class HerbTask
 	/** True for a herb patch itself, not the allotments or a cactus patch. */
 	public boolean isHerb()
 	{
-		return herb != null;
+		return !allotments && cactus == null;
 	}
 
 	public boolean isCactus()
@@ -223,7 +223,7 @@ public final class HerbTask
 		return patchKeys.size();
 	}
 
-	/** The herb to plant, or null for allotments. */
+	/** The herb to plant; null for allotments, or a herb patch there are no seeds for. */
 	public HerbType getHerb()
 	{
 		return herb;
@@ -241,7 +241,11 @@ public final class HerbTask
 		{
 			return cactus.getDisplayName();
 		}
-		return herb != null ? herb.getDisplayName() : allotmentCrop.getDisplayName();
+		if (herb != null)
+		{
+			return herb.getDisplayName();
+		}
+		return allotmentCrop != null ? allotmentCrop.getDisplayName() : "no seeds";
 	}
 
 	public String getLabel()

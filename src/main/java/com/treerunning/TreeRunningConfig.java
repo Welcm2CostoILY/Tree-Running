@@ -788,6 +788,12 @@ public interface TreeRunningConfig extends Config
 		return BankFilter.OFF;
 	}
 
+	@ConfigItem(keyName = "herbPriority", name = "herbPriority", description = "", hidden = true)
+	default String herbPriority()
+	{
+		return "";
+	}
+
 	@ConfigItem(keyName = "herbOrder", name = "herbOrder", description = "", hidden = true)
 	default String herbOrder()
 	{

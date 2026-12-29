@@ -15,6 +15,8 @@ import java.util.Set;
 public final class HerbSettings
 {
 	public final Map<HerbLocation, HerbType> herbs;
+	/** Herb patches with nothing to plant: none of their listed herbs has a seed left. */
+	public final Set<HerbLocation> outOfSeeds;
 	public final Set<HerbLocation> enabled;
 	public final Set<HerbLocation> allotments;
 	public final AllotmentType allotmentCrop;
@@ -43,6 +45,7 @@ public final class HerbSettings
 		boolean payForCactus)
 	{
 		this.herbs = base.herbs;
+		this.outOfSeeds = base.outOfSeeds;
 		this.enabled = base.enabled;
 		this.allotments = base.allotments;
 		this.allotmentCrop = base.allotmentCrop;
@@ -60,6 +63,34 @@ public final class HerbSettings
 		this.cactusCrop = cactusCrop;
 		this.replantCactus = replantCactus;
 		this.payForCactus = payForCactus;
+	}
+
+	private HerbSettings(HerbSettings base, Map<HerbLocation, HerbType> herbs, Set<HerbLocation> outOfSeeds)
+	{
+		this.herbs = Collections.unmodifiableMap(herbs);
+		this.outOfSeeds = Collections.unmodifiableSet(outOfSeeds);
+		this.enabled = base.enabled;
+		this.allotments = base.allotments;
+		this.allotmentCrop = base.allotmentCrop;
+		this.payForAllotments = base.payForAllotments;
+		this.compost = base.compost;
+		this.farmingLevel = base.farmingLevel;
+		this.itemBonus = base.itemBonus;
+		this.kandarinBonus = base.kandarinBonus;
+		this.kourendHard = base.kourendHard;
+		this.countSeeds = base.countSeeds;
+		this.compostFirst = base.compostFirst;
+		this.order = base.order;
+		this.cactusPatches = base.cactusPatches;
+		this.cactusCrop = base.cactusCrop;
+		this.replantCactus = base.replantCactus;
+		this.payForCactus = base.payForCactus;
+	}
+
+	/** These settings with each herb patch's herb chosen, and the patches that have none. */
+	HerbSettings withHerbs(Map<HerbLocation, HerbType> chosen, Set<HerbLocation> none)
+	{
+		return new HerbSettings(this, chosen, none);
 	}
 
 	/** These settings with the cactus patches at the given locations added to the run. */
@@ -93,6 +124,7 @@ public final class HerbSettings
 		this.replantCactus = false;
 		this.payForCactus = false;
 		this.order = Collections.unmodifiableList(new java.util.ArrayList<>(order));
+		this.outOfSeeds = Collections.emptySet();
 		this.compostFirst = compostFirst;
 		this.herbs = Collections.unmodifiableMap(new EnumMap<>(herbs.isEmpty() ? new EnumMap<>(HerbLocation.class) : herbs));
 		this.enabled = Collections.unmodifiableSet(enabled.isEmpty() ? EnumSet.noneOf(HerbLocation.class) : EnumSet.copyOf(enabled));
@@ -107,8 +139,13 @@ public final class HerbSettings
 		this.countSeeds = countSeeds;
 	}
 
+	/** The herb for a patch, or null if there are no seeds for it. */
 	public HerbType herbAt(HerbLocation location)
 	{
+		if (outOfSeeds.contains(location))
+		{
+			return null;
+		}
 		HerbType h = herbs.get(location);
 		return h != null ? h : HerbType.RANARR;
 	}

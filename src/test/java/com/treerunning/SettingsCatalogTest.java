@@ -17,7 +17,7 @@ import org.junit.Test;
 public class SettingsCatalogTest
 {
 	private static final Set<String> INTERNAL = new HashSet<>(Arrays.asList(
-		"bankFilter", "stopOrder", "patchOrder", "travelText", "bankStops", "herbOrder", "settingsMoved"));
+		"bankFilter", "stopOrder", "patchOrder", "travelText", "bankStops", "herbOrder", "herbPriority", "settingsMoved"));
 
 	@Test
 	public void everyConfigSettingIsInTheTab()
@@ -32,7 +32,8 @@ public class SettingsCatalogTest
 		for (Method method : TreeRunningConfig.class.getMethods())
 		{
 			ConfigItem item = method.getAnnotation(ConfigItem.class);
-			if (item == null || INTERNAL.contains(item.keyName()))
+			// The old one-herb-per-patch choices aren't shown; they only fill the herb lists the first time.
+			if (item == null || INTERNAL.contains(item.keyName()) || TreeRunningConfig.HERB_CHOICE_KEYS.containsValue(item.keyName()))
 			{
 				continue;
 			}

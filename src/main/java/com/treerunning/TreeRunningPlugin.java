@@ -7,6 +7,7 @@ import com.google.inject.Provides;
 import com.treerunning.core.ActionMatcher;
 import com.treerunning.core.BankStop;
 import com.treerunning.core.HerbPlanner;
+import com.treerunning.core.HerbPriority;
 import com.treerunning.core.HerbSettings;
 import com.treerunning.core.HerbTask;
 import com.treerunning.core.InventoryFit;
@@ -53,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
+import java.util.function.ToIntFunction;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -209,6 +211,8 @@ public class TreeRunningPlugin extends Plugin
 	private volatile List<BankStop> bankStops = Collections.emptyList();
 	private volatile RouteOrder routeOrder = RouteOrder.defaults();
 	private volatile HerbOrder herbOrder = HerbOrder.defaults();
+	/** The saved herb lists, or null if you haven't changed them. */
+	private volatile HerbPriority herbPriority;
 	private volatile Map<RouteStep, String> travelNotes = Collections.emptyMap();
 	private volatile Map<HerbLocation, String> herbTravelNotes = Collections.emptyMap();
 	private String lastMatch;
@@ -327,6 +331,7 @@ public class TreeRunningPlugin extends Plugin
 		loadBankStops();
 		loadRouteOrder();
 		loadHerbOrder();
+		loadHerbPriority();
 		loadTravelNotes();
 		// Bank items can be placeholders or other forms of an item, so compare canonical IDs.
 		tagManager.registerTag(TREE_TAG, id -> id >= 0 && (treeTagItems.contains(id) || treeTagItems.contains(itemManager.canonicalize(id))));
@@ -507,6 +512,9 @@ public class TreeRunningPlugin extends Plugin
 			case "herbOrder":
 				loadHerbOrder();
 				break;
+			case "herbPriority":
+				loadHerbPriority();
+				break;
 			case "travelText":
 				loadTravelNotes();
 				break;
@@ -629,6 +637,14 @@ public class TreeRunningPlugin extends Plugin
 			{
 				applyBankFilterOnOpen();
 			}
+			saveState();
+			refresh();
+		}
+		else if (containerId == InventoryID.SEED_BOX)
+		{
+			state.seedBox = countTracked(event.getItemContainer());
+			debug.log(client.getTickCount(), "Seed box: " + state.seedBox.values().stream().mapToInt(Integer::intValue).sum()
+				+ " tracked seed(s)");
 			saveState();
 			refresh();
 		}
@@ -2253,6 +2269,19 @@ public class TreeRunningPlugin extends Plugin
 		setSetting("herbOrder", gson.toJson(order.names()));
 	}
 
+	/** Your herb lists; until you change them, the herbs you had picked for each patch. */
+	HerbPriority getHerbPriority()
+	{
+		HerbPriority saved = herbPriority;
+		return saved != null ? saved : HerbPriority.fromChoices(this::herbChoice);
+	}
+
+	void saveHerbPriority(HerbPriority priority)
+	{
+		herbPriority = priority;
+		setSetting("herbPriority", gson.toJson(priority.toSaved()));
+	}
+
 	void saveRouteOrder(RouteOrder order)
 	{
 		routeOrder = order;
@@ -2367,6 +2396,21 @@ public class TreeRunningPlugin extends Plugin
 		}
 	}
 
+	private void loadHerbPriority()
+	{
+		try
+		{
+			herbPriority = HerbPriority.fromSaved(gson.fromJson(config.herbPriority(), new TypeToken<Map<String, List<String>>>()
+			{
+			}.getType()));
+		}
+		catch (JsonParseException e)
+		{
+			log.warn("Couldn't read saved herb lists", e);
+			herbPriority = null;
+		}
+	}
+
 	private void loadTravelNotes()
 	{
 		Map<RouteStep, String> notes = new EnumMap<>(RouteStep.class);
@@ -2442,8 +2486,9 @@ public class TreeRunningPlugin extends Plugin
 		return new PlanSettings(crops, enabled, goalXp(), config.runsPerDay(), overrides);
 	}
 
-	private HerbSettings buildHerbSettings(int level)
+	private HerbSettings buildHerbSettings(int level, IntUnaryOperator owned, long now)
 	{
+		// The herbs are chosen at the end, from your lists and the seeds you have.
 		Map<HerbLocation, HerbType> herbs = new EnumMap<>(HerbLocation.class);
 		Set<HerbLocation> enabled = EnumSet.noneOf(HerbLocation.class);
 		Set<HerbLocation> allotments = EnumSet.noneOf(HerbLocation.class);
@@ -2458,9 +2503,6 @@ public class TreeRunningPlugin extends Plugin
 			{
 				continue;
 			}
-			HerbType contract = contractHerb;
-			herbs.put(location, config.farmingContract() && contract != null && location == HerbLocation.FARMING_GUILD
-				? contract : herbChoice(location));
 			if (isHerbEnabled(location))
 			{
 				enabled.add(location);
@@ -2471,10 +2513,18 @@ public class TreeRunningPlugin extends Plugin
 			}
 		}
 		double items = (config.magicSecateurs() ? 0.10 : 0) + (config.farmingCape() ? 0.05 : 0);
-		return new HerbSettings(herbs, enabled, allotments, config.allotmentCrop(), config.payForAllotments(), config.compost(),
+		HerbSettings settings = new HerbSettings(herbs, enabled, allotments, config.allotmentCrop(), config.payForAllotments(), config.compost(),
 			level, items, config.kandarinDiary().bonus(), config.kourendHard(), !config.ironmanSeeds(),
 			config.compostOrder() == TreeRunningConfig.CompostOrder.BEFORE_PLANTING, herbOrder.getLocations())
 			.withCactus(cactus, config.cactusCrop(), config.cactusMode() == TreeRunningConfig.CactusMode.REPLANT, config.payForCactus());
+
+		// A Farming Guild contract replaces the lists at the Guild patch.
+		HerbType contract = contractHerb;
+		Map<HerbLocation, HerbType> fixed = config.farmingContract() && contract != null
+			? Collections.singletonMap(HerbLocation.FARMING_GUILD, contract) : Collections.emptyMap();
+		// Until your bank has been seen, don't claim you're out of anything.
+		ToIntFunction<HerbType> seeds = state.bankSeenAt == 0 ? herb -> Integer.MAX_VALUE : herb -> owned.applyAsInt(herb.getSeedId());
+		return HerbPlanner.planSeeds(settings, getHerbPriority(), fixed, seeds, state.seen, state.herbDone, now);
 	}
 
 	private int goalXp()
@@ -2536,7 +2586,9 @@ public class TreeRunningPlugin extends Plugin
 		Map<Integer, Integer> bank = state.bank;
 		Map<Integer, Integer> vault = state.vault;
 		Map<Integer, Integer> inv = inventory;
-		IntUnaryOperator owned = id -> bank.getOrDefault(id, 0) + vault.getOrDefault(id, 0) + inv.getOrDefault(id, 0);
+		Map<Integer, Integer> seedBox = state.seedBox;
+		IntUnaryOperator owned = id -> bank.getOrDefault(id, 0) + vault.getOrDefault(id, 0) + inv.getOrDefault(id, 0)
+			+ seedBox.getOrDefault(id, 0);
 		List<SupplyCalculator.SupplyLine> supplies = SupplyCalculator.compute(plantings, owned,
 			id -> vault.getOrDefault(id, 0), id -> itemManager.getItemPriceWithSource(id, true));
 
@@ -2544,7 +2596,7 @@ public class TreeRunningPlugin extends Plugin
 		// What you harvest was planted on an earlier run, so count every crop's produce, not just
 		// the crops chosen now.
 		runProduce = produceItems;
-		HerbSettings herbSettings = buildHerbSettings(level);
+		HerbSettings herbSettings = buildHerbSettings(level, owned, now);
 		List<HerbTask> herbTasks = HerbPlanner.buildTasks(herbSettings, state.seen, now);
 
 		PanelData d = new PanelData();
@@ -2669,7 +2721,7 @@ public class TreeRunningPlugin extends Plugin
 		Map<String, Long> perPatch = new HashMap<>();
 		for (HerbTask task : herbTasks)
 		{
-			if (task.isHerb())
+			if (task.getHerb() != null)
 			{
 				perPatch.put(task.getKey(), HerbPlanner.estimate(task.getHerb(), task.getLocation(), herbSettings,
 					id -> itemManager.getItemPriceWithSource(id, true)).getProfit());

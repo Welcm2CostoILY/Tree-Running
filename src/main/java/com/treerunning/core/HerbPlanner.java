@@ -7,11 +7,14 @@ import com.treerunning.data.HerbLocation;
 import com.treerunning.data.HerbType;
 import com.treerunning.data.PatchCondition;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
+import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
 
 /**
@@ -54,6 +57,99 @@ public final class HerbPlanner
 			}
 		}
 		return tasks;
+	}
+
+	/**
+	 * Chooses each herb patch's herb from the priority lists. Patches waiting to be planted take
+	 * seeds first, disease-free ones before the rest, each getting the first herb on its list that
+	 * you have the level and an unused seed for. A patch with something in the ground keeps that.
+	 *
+	 * @param fixed herbs that aren't up for choice (a Farming Guild contract)
+	 * @param seeds how many seeds of a herb you have
+	 * @param done  step keys done this run
+	 */
+	public static HerbSettings planSeeds(HerbSettings settings, HerbPriority priority, Map<HerbLocation, HerbType> fixed,
+		ToIntFunction<HerbType> seeds, Map<String, SeenPatch> seen, Set<String> done, long now)
+	{
+		Map<HerbType, Integer> left = new EnumMap<>(HerbType.class);
+		for (HerbType herb : HerbType.values())
+		{
+			left.put(herb, seeds.applyAsInt(herb));
+		}
+		Map<HerbLocation, HerbType> chosen = new EnumMap<>(HerbLocation.class);
+		Set<HerbLocation> none = EnumSet.noneOf(HerbLocation.class);
+		List<HerbLocation> waiting = new ArrayList<>();
+		for (HerbLocation location : settings.order)
+		{
+			if (!location.hasHerbPatch())
+			{
+				continue;
+			}
+			HerbType first = null;
+			for (HerbType herb : priority.listFor(location))
+			{
+				if (herb.getLevel() <= settings.farmingLevel)
+				{
+					first = herb;
+					break;
+				}
+			}
+			String key = HerbTask.keyFor(location, -1);
+			SeenPatch s = seen.get(key);
+			boolean planted = done.contains(HerbTask.stepKey(key, HerbTask.PLANT));
+			boolean due = predict(s, now) != PatchCondition.GROWING;
+			if (settings.enabled.contains(location) && due && !planted)
+			{
+				waiting.add(location);
+				continue;
+			}
+			// Nothing to plant here yet: show what's growing, or else your first choice.
+			HerbType growing = s == null || s.isWeeds() || s.crop == null ? null : HerbType.byCropName(s.crop);
+			HerbType show = fixed.getOrDefault(location, growing != null ? growing : first);
+			if (show != null)
+			{
+				chosen.put(location, show);
+			}
+			else
+			{
+				none.add(location);
+			}
+		}
+
+		// A contract asks for one herb whatever the lists say, so its seed is taken first.
+		for (HerbLocation location : waiting)
+		{
+			HerbType herb = fixed.get(location);
+			if (herb != null)
+			{
+				chosen.put(location, herb);
+				left.merge(herb, -1, Integer::sum);
+			}
+		}
+		for (boolean diseaseFree : new boolean[]{true, false})
+		{
+			for (HerbLocation location : waiting)
+			{
+				if (fixed.containsKey(location) || priority.usesDiseaseFreeList(location) != diseaseFree)
+				{
+					continue;
+				}
+				for (HerbType herb : priority.listFor(location))
+				{
+					if (herb.getLevel() <= settings.farmingLevel && left.get(herb) > 0)
+					{
+						chosen.put(location, herb);
+						left.merge(herb, -1, Integer::sum);
+						break;
+					}
+				}
+				if (!chosen.containsKey(location))
+				{
+					none.add(location);
+				}
+			}
+		}
+		return settings.withHerbs(chosen, none);
 	}
 
 	private static HerbTask cactusTask(HerbLocation location, HerbSettings settings, Map<String, SeenPatch> seenMap, long now)
@@ -201,7 +297,8 @@ public final class HerbPlanner
 		}
 
 		String both = n > 1 ? (n == 2 ? " both allotments" : " the allotments") : allotments ? " the allotment" : "";
-		String plant = herb != null ? herb.getDisplayName() : crop.getDisplayName();
+		boolean noSeeds = herb == null && crop == null;
+		String plant = herb != null ? herb.getDisplayName() : noSeeds ? "" : crop.getDisplayName();
 		List<HerbTask.Step> steps = new ArrayList<>();
 		if (anyDiseased)
 		{
@@ -216,7 +313,7 @@ public final class HerbPlanner
 			steps.add(new HerbTask.Step(HerbTask.HARVEST, allotments ? "Harvest" + both
 				: "Harvest" + (growing != null ? " " + growing : "")));
 		}
-		HerbTask.Step composting = settings.compost == Compost.NONE ? null
+		HerbTask.Step composting = settings.compost == Compost.NONE || noSeeds ? null
 			: new HerbTask.Step(HerbTask.COMPOST, allotments && n > 1 ? "Compost both" : "Compost");
 		if (composting != null && settings.compostFirst)
 		{
@@ -224,7 +321,7 @@ public final class HerbPlanner
 		}
 		steps.add(new HerbTask.Step(HerbTask.PLANT, allotments
 			? "Plant " + (AllotmentType.SEEDS_PER_PATCH * n) + " " + plant + " seeds"
-			: "Plant " + plant));
+			: noSeeds ? "No seeds left for this patch" : "Plant " + plant));
 		if (composting != null && !settings.compostFirst)
 		{
 			steps.add(composting);
@@ -300,7 +397,7 @@ public final class HerbPlanner
 				continue;
 			}
 			int toPlant = task.getPatchCount() - task.doneCount(done, HerbTask.PLANT);
-			if (toPlant <= 0)
+			if (toPlant <= 0 || task.isHerb() && task.getHerb() == null)
 			{
 				continue;
 			}
@@ -518,6 +615,10 @@ public final class HerbPlanner
 		for (HerbLocation location : settings.enabled)
 		{
 			HerbType herb = settings.herbAt(location);
+			if (herb == null)
+			{
+				continue;
+			}
 			if (herb.getLevel() <= settings.farmingLevel)
 			{
 				xp += estimate(herb, location, settings, id -> 0L).getXp();

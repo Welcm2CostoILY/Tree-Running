@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herb priority preview</title>
+<style>
+  body { margin: 0; padding: 12px; background: #1b1b1b; color: #c6c6c6; font: 13px/1.35 Verdana, sans-serif; }
+  .wrap { max-width: 340px; margin: 0 auto; }
+  .bar { display: flex; gap: 6px; margin-bottom: 8px; }
+  button, select { border: 1px solid #555; border-radius: 4px; background: #2b2b2b; color: #ddd; font: inherit; }
+  .bar button { flex: 1; padding: 9px 4px; }
+  button.on { background: #dc8a00; border-color: #dc8a00; color: #111; font-weight: bold; }
+  .panel { background: #282828; border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; }
+  h2 { margin: 0 0 6px; font-size: 13px; color: #fff; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  .row .name { flex: 1; }
+  .row button { width: 34px; height: 30px; }
+  .row .num { width: 26px; text-align: center; color: #fff; }
+  select { width: 100%; padding: 6px; margin-top: 4px; }
+  .wide { width: 100%; padding: 7px; margin-top: 6px; }
+  .muted { color: #888; font-size: 12px; }
+  .df { color: #6fd34a; font-size: 11px; }
+  .none { color: #e8705f; }
+  .herb { color: #f2d33c; }
+  .swap { width: auto !important; padding: 0 8px; font-size: 11px; }
+  details { margin: 3px 0; }
+  summary { padding: 6px 0; color: #ddd; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <button id="mTwo" class="on" onclick="setMode('two')">Two lists</button>
+    <button id="mEach" onclick="setMode('each')">A list per patch</button>
+  </div>
+
+  <div class="panel">
+    <h2>This run</h2>
+    <div id="plan"></div>
+    <div class="muted" id="planNote"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Seeds you have (try changing these)</h2>
+    <div id="seeds"></div>
+  </div>
+
+  <div id="lists"></div>
+  <div class="muted">In the plugin you would drag herbs to reorder them. The seed counts and profit ranking here are made up.</div>
+</div>
+
+<script>
+var RANK = ['Snapdragon', 'Ranarr', 'Torstol', 'Cadantine', 'Toadflax', 'Lantadyme', 'Avantoe', 'Kwuarm'];
+var seeds = { Snapdragon: 2, Ranarr: 3, Torstol: 1, Toadflax: 2, Avantoe: 3, Kwuarm: 4 };
+var patches = [
+  { n: 'Farming Guild', df: false }, { n: 'Hosidius', df: true }, { n: 'Catherby', df: false },
+  { n: 'Ardougne', df: false }, { n: 'Falador', df: false }, { n: 'Harmony Island', df: true },
+  { n: 'Troll Stronghold', df: true }, { n: 'Weiss', df: true }
+];
+var groups = { df: ['Snapdragon', 'Ranarr', 'Torstol'], other: ['Toadflax', 'Avantoe', 'Kwuarm'] };
+patches.forEach(function (p) { p.list = groups[p.df ? 'df' : 'other'].slice(); });
+var mode = 'two';
+var open = {};
+
+function listFor(p) { return mode === 'two' ? groups[p.df ? 'df' : 'other'] : p.list; }
+
+// Disease-free patches pick first, then the rest, each taking its first herb with a seed left.
+function assign() {
+  var left = {};
+  for (var k in seeds) { left[k] = seeds[k]; }
+  var got = {};
+  patches.filter(function (p) { return p.df; }).concat(patches.filter(function (p) { return !p.df; }))
+    .forEach(function (p) {
+      var list = listFor(p);
+      for (var i = 0; i < list.length; i++) {
+        if (left[list[i]] > 0) { left[list[i]]--; got[p.n] = list[i]; return; }
+      }
+    });
+  return got;
+}
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) { e.className = cls; }
+  if (text !== undefined) { e.textContent = text; }
+  return e;
+}
+function btn(text, fn, cls) {
+  var b = el('button', cls, text);
+  b.onclick = fn;
+  return b;
+}
+
+function listBox(list, key) {
+  var box = el('div');
+  list.forEach(function (herb, i) {
+    var r = el('div', 'row');
+    r.appendChild(el('span', 'name', (i + 1) + '. ' + herb));
+    r.appendChild(btn('▲', function () { if (i > 0) { list.splice(i, 1); list.splice(i - 1, 0, herb); draw(); } }));
+    r.appendChild(btn('▼', function () { if (i < list.length - 1) { list.splice(i, 1); list.splice(i + 1, 0, herb); draw(); } }));
+    r.appendChild(btn('✕', function () { list.splice(i, 1); draw(); }));
+    box.appendChild(r);
+  });
+  var sel = el('select');
+  sel.appendChild(el('option', '', 'Add a herb…'));
+  RANK.filter(function (h) { return list.indexOf(h) < 0; }).forEach(function (h) { sel.appendChild(el('option', '', h)); });
+  sel.onchange = function () { list.push(sel.value); if (!(sel.value in seeds)) { seeds[sel.value] = 0; } draw(); };
+  box.appendChild(sel);
+  box.appendChild(btn('Sort by profit', function () { list.sort(function (a, b) { return RANK.indexOf(a) - RANK.indexOf(b); }); draw(); }, 'wide'));
+  return box;
+}
+
+function draw() {
+  var got = assign();
+  var plan = document.getElementById('plan');
+  plan.textContent = '';
+  patches.forEach(function (p) {
+    var r = el('div', 'row');
+    var name = el('span', 'name', p.n + ' ');
+    if (p.df) { name.appendChild(el('span', 'df', 'DF')); }
+    r.appendChild(name);
+    r.appendChild(el('span', got[p.n] ? 'herb' : 'none', got[p.n] || 'no seeds'));
+    if (mode === 'two') {
+      r.appendChild(btn('⇄', function () { p.df = !p.df; draw(); }, 'swap'));
+    }
+    plan.appendChild(r);
+  });
+  document.getElementById('planNote').textContent = mode === 'two'
+    ? 'Disease-free (DF) patches pick first. ⇄ moves a patch to the other list.'
+    : 'Disease-free (DF) patches pick first.';
+
+  var sb = document.getElementById('seeds');
+  sb.textContent = '';
+  Object.keys(seeds).forEach(function (h) {
+    var r = el('div', 'row');
+    r.appendChild(el('span', 'name', h));
+    r.appendChild(btn('−', function () { if (seeds[h] > 0) { seeds[h]--; draw(); } }));
+    r.appendChild(el('span', 'num', String(seeds[h])));
+    r.appendChild(btn('+', function () { seeds[h]++; draw(); }));
+    sb.appendChild(r);
+  });
+
+  var lists = document.getElementById('lists');
+  lists.textContent = '';
+  if (mode === 'two') {
+    [['df', 'Disease-free patches'], ['other', 'Disease-prone patches']].forEach(function (g) {
+      var panel = el('div', 'panel');
+      panel.appendChild(el('h2', '', g[1]));
+      panel.appendChild(listBox(groups[g[0]], g[0]));
+      lists.appendChild(panel);
+    });
+  } else {
+    var panel = el('div', 'panel');
+    panel.appendChild(el('h2', '', 'Herb order for each patch'));
+    patches.forEach(function (p) {
+      var d = el('details');
+      d.open = !!open[p.n];
+      d.ontoggle = function () { open[p.n] = d.open; };
+      d.appendChild(el('summary', '', p.n + (p.df ? ' (DF)' : '')));
+      d.appendChild(listBox(p.list, p.n));
+      panel.appendChild(d);
+    });
+    lists.appendChild(panel);
+  }
+  document.getElementById('mTwo').className = mode === 'two' ? 'on' : '';
+  document.getElementById('mEach').className = mode === 'each' ? 'on' : '';
+}
+function setMode(m) { mode = m; draw(); }
+draw();
+</script>
+</body>
+</html>

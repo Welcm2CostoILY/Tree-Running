@@ -1,9 +1,10 @@
 package com.treerunning;
 
 import com.treerunning.core.BankStop;
-import com.treerunning.core.HerbPlanner;
 import com.treerunning.core.HerbTask;
 import com.treerunning.core.HerbOrder;
+import com.treerunning.core.HerbPlanner;
+import com.treerunning.core.HerbPriority;
 import com.treerunning.core.RouteItem;
 import com.treerunning.core.RouteOrder;
 import com.treerunning.core.RunNeeds;
@@ -15,6 +16,7 @@ import com.treerunning.core.SupplyCalculator;
 import com.treerunning.core.XpTable;
 import com.treerunning.data.CropType;
 import com.treerunning.data.HerbLocation;
+import com.treerunning.data.HerbType;
 import com.treerunning.data.PatchCondition;
 import com.treerunning.data.PatchLocation;
 import com.treerunning.data.PatchType;
@@ -106,6 +108,10 @@ class TreeRunningPanel extends PluginPanel
 	private final JPanel routePanel = column();
 	private final JPanel runTab = column();
 	private final JPanel herbTab = column();
+	private final JPanel priorityBox = column();
+	private HerbPriority herbPriority;
+	/** Herbs you can plant, best profit first, from the last update. For "Sort by profit". */
+	private List<HerbType> herbsByProfit = Collections.emptyList();
 	private final JPanel suppliesTab = column();
 
 	/** True while the route editor is being filled in, so its listeners don't save. */
@@ -159,6 +165,7 @@ class TreeRunningPanel extends PluginPanel
 	/** Redraws the parts that change with the game. The route editor is left alone so typing isn't interrupted. */
 	void update(PanelData d)
 	{
+		herbsByProfit = d.picker.stream().map(HerbPlanner.Estimate::getHerb).collect(java.util.stream.Collectors.toList());
 		buildStats(d);
 		buildRun(d);
 		buildHerbs(d);
@@ -372,6 +379,7 @@ class TreeRunningPanel extends PluginPanel
 		Map<String, JComponent> extras = new java.util.LinkedHashMap<>();
 		extras.put("route", routeBox);
 		extras.put("travel", travelBox);
+		extras.put("priority", priorityBox);
 		new SettingsTab(config, writer).populate(settingsTab, extras);
 		settingsTab.revalidate();
 		settingsTab.repaint();
@@ -384,6 +392,7 @@ class TreeRunningPanel extends PluginPanel
 	{
 		loadRouteEditor(plugin.getBankStops(), plugin.getRouteOrder(), plugin.getHerbOrder(), plugin.getTravelNotes(),
 			plugin.getHerbTravelNotes(), plugin::isPatchEnabled, plugin::isHerbStopEnabled);
+		loadHerbPriority(plugin.getHerbPriority());
 	}
 
 	void loadRouteEditor(List<BankStop> stops, RouteOrder order, HerbOrder herbs, Map<RouteStep, String> travel,
@@ -593,6 +602,147 @@ class TreeRunningPanel extends PluginPanel
 		buildRoute();
 		routePanel.revalidate();
 		routePanel.repaint();
+	}
+
+	// ------------------------------------------------------------------ herb priority
+
+	/** Shows the herb lists in the gear tab. Call after the route editor, which sets the patch order. */
+	void loadHerbPriority(HerbPriority priority)
+	{
+		herbPriority = priority;
+		buildPriority();
+	}
+
+	private void buildPriority()
+	{
+		priorityBox.removeAll();
+		priorityBox.add(text("Each herb patch plants the first herb on its list that you still have seeds for. "
+			+ "Disease-free patches pick first, so they get the best seeds.", MUTED));
+		addHerbList(true, "Disease-free patches");
+		addHerbList(false, "Disease-prone patches");
+
+		priorityBox.add(Box.createVerticalStrut(10));
+		priorityBox.add(boldLine("Which list each patch uses"));
+		priorityBox.add(text("Press a button to move that patch to the other list.", MUTED));
+		for (HerbLocation location : herbOrder.getLocations())
+		{
+			if (!location.hasHerbPatch())
+			{
+				continue;
+			}
+			JPanel row = new JPanel(new BorderLayout(4, 0));
+			row.setOpaque(false);
+			row.add(small(location.getDisplayName(), herbEnabled.test(location) ? Color.WHITE : MUTED), BorderLayout.CENTER);
+			JButton use = button(herbPriority.usesDiseaseFreeList(location) ? "Disease-free" : "Prone");
+			use.setToolTipText(herbPriority.usesDiseaseFreeList(location) ? "Uses the disease-free list" : "Uses the disease-prone list");
+			use.addActionListener(e -> savePriority(herbPriority.withSwapped(location)));
+			row.add(use, BorderLayout.EAST);
+			row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+			row.setAlignmentX(LEFT_ALIGNMENT);
+			priorityBox.add(row);
+		}
+		priorityBox.revalidate();
+		priorityBox.repaint();
+	}
+
+	private void addHerbList(boolean diseaseFree, String title)
+	{
+		List<HerbType> list = herbPriority.list(diseaseFree);
+		priorityBox.add(Box.createVerticalStrut(10));
+		priorityBox.add(boldLine(title));
+
+		List<JComponent> blocks = new ArrayList<>();
+		for (int i = 0; i < list.size(); i++)
+		{
+			HerbType herb = list.get(i);
+			DragHandle grip = new DragHandle(blocks, places -> moveHerbChoice(diseaseFree, herb, places));
+			JPanel block = new JPanel(new BorderLayout(2, 0));
+			block.setOpaque(false);
+			block.add(withArrows(small((i + 1) + ". " + herb.getDisplayName(), Color.WHITE), i > 0, i < list.size() - 1,
+				() -> moveHerbChoice(diseaseFree, herb, -1), () -> moveHerbChoice(diseaseFree, herb, 1), "herb", grip),
+				BorderLayout.CENTER);
+			JButton remove = tinyButton("✕", "Take this herb off the list");
+			remove.addActionListener(e ->
+			{
+				List<HerbType> changed = new ArrayList<>(list);
+				changed.remove(herb);
+				savePriority(herbPriority.withList(diseaseFree, changed));
+			});
+			block.add(remove, BorderLayout.EAST);
+			block.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+			block.setAlignmentX(LEFT_ALIGNMENT);
+			blocks.add(block);
+			priorityBox.add(block);
+		}
+		if (list.isEmpty())
+		{
+			priorityBox.add(text("Nothing on this list yet, so its patches have nothing to plant.", BAD));
+		}
+
+		JComboBox<Object> add = new JComboBox<>();
+		add.addItem("Add a herb...");
+		for (HerbType herb : HerbType.values())
+		{
+			if (!list.contains(herb))
+			{
+				add.addItem(herb);
+			}
+		}
+		add.setFont(FontManager.getRunescapeSmallFont());
+		add.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+		add.setAlignmentX(LEFT_ALIGNMENT);
+		add.addActionListener(e ->
+		{
+			if (add.getSelectedItem() instanceof HerbType)
+			{
+				List<HerbType> changed = new ArrayList<>(list);
+				changed.add((HerbType) add.getSelectedItem());
+				savePriority(herbPriority.withList(diseaseFree, changed));
+			}
+		});
+		priorityBox.add(add);
+
+		JButton sort = button("Sort by profit");
+		sort.setToolTipText("Puts the herb that pays best at today's prices first");
+		sort.setAlignmentX(LEFT_ALIGNMENT);
+		sort.addActionListener(e ->
+		{
+			if (!herbsByProfit.isEmpty())
+			{
+				List<HerbType> changed = new ArrayList<>(list);
+				// Herbs above your level have no price here, so they go last.
+				changed.sort(java.util.Comparator.comparingInt(h -> herbsByProfit.contains(h) ? herbsByProfit.indexOf(h) : Integer.MAX_VALUE));
+				savePriority(herbPriority.withList(diseaseFree, changed));
+			}
+		});
+		priorityBox.add(sort);
+	}
+
+	private void moveHerbChoice(boolean diseaseFree, HerbType herb, int places)
+	{
+		List<HerbType> list = new ArrayList<>(herbPriority.list(diseaseFree));
+		int from = list.indexOf(herb);
+		if (from < 0)
+		{
+			return;
+		}
+		list.remove(from);
+		list.add(Math.max(0, Math.min(list.size(), from + places)), herb);
+		savePriority(herbPriority.withList(diseaseFree, list));
+	}
+
+	private void savePriority(HerbPriority priority)
+	{
+		plugin.saveHerbPriority(priority);
+		loadHerbPriority(priority);
+	}
+
+	private static JLabel boldLine(String s)
+	{
+		JLabel label = small(s, ColorScheme.BRAND_ORANGE);
+		label.setFont(FontManager.getRunescapeBoldFont());
+		label.setAlignmentX(LEFT_ALIGNMENT);
+		return label;
 	}
 
 	/** A row with ▲▼ buttons on the right. */
@@ -1180,7 +1330,8 @@ class TreeRunningPanel extends PluginPanel
 			? (seenCactus != null && !seenCactus.isWeeds() ? seenCactus.crop : task.getPlantName())
 			: task.isAllotment() ? (task.getPatchCount() > 1 ? task.getPatchCount() + " patches: " : "") + task.getPlantName()
 			: "Herb patch: " + task.getPlantName() + (est != null ? " · ≈ " + gp(est) : "");
-		left.add(small(subtitle, task.isHerb() ? HERB : ColorScheme.LIGHT_GRAY_COLOR));
+		boolean noSeeds = task.isHerb() && task.getHerb() == null;
+		left.add(small(subtitle, noSeeds ? BAD : task.isHerb() ? HERB : ColorScheme.LIGHT_GRAY_COLOR));
 		card.add(left, BorderLayout.CENTER);
 
 		String chip;
